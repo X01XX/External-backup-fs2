@@ -789,3 +789,220 @@
 ;
 
 ' structinfo-list-store-list-to-struct to structinfo-list-store-list-to-struct-xt
+
+\ Return true if two lists of mixed items, and lists, are equal.
+\ This is meant to handle mixed type lists, and lists containing lists.
+\ Order within a list does matter.
+: struct-lists-eq-in-order? ( lst1 lst0 -- bool )
+    \ Check args.
+    assert( tos is-list? )
+    assert( nos is-list? )
+
+    \ Check lengths.
+    over list-get-length    \ lst1 lst0 len1
+    over list-get-length    \ lst1 lst0 len1 len0
+    <>                      \ lst1 lst0 bool
+    if
+        2drop
+        false
+        exit
+    then
+
+    \ Check each list item.
+    list-get-links          \ lst1 lst0-lnk
+    swap list-get-links     \ lst0-lnk lst1-lnk
+
+    begin
+        ?dup
+    while
+        \ Check for sub-lists.
+        over link-get-data  is-list?        \ lst0-lnk lst1-lnk bool
+        if
+            dup link-get-data  is-list?     \ lst0-lnk lst1-lnk bool
+            if
+
+                over link-get-data          \ lst0-lnk lst1-lnk itm0
+                over link-get-data          \ lst0-lnk lst1-lnk itm0 itm1
+                recurse                     \ lst0-lnk lst1-lnk bool
+                ifnot
+                    2drop
+                    false
+                    exit
+                then
+            else
+                \ List and non-list.
+                2drop
+                false
+                exit
+            then
+        else
+            over link-get-data          \ lst0-lnk lst1-lnk itm0
+            over link-get-data          \ lst0-lnk lst1-lnk itm0 itm1
+            structinfo-list-items-eq?   \ lst0-lnk lst1-lnk bool
+            ifnot
+                2drop
+                false
+                exit
+            then
+        then
+
+        link-get-next swap
+        link-get-next swap
+    repeat
+                            \ lst0-lnk
+    drop
+    true
+;
+
+\ If both args are lists, recursively call to struct-lists-eq-any-order?
+: struct-lists-eq-any-order2? ( lst1 lst0 -- bool )
+    \ Check args.
+    dup is-list?
+    ifnot
+        2drop
+        false
+        exit
+    then
+
+    over is-list?
+    ifnot
+        2drop
+        false
+        exit
+    then
+
+    struct-lists-eq-any-order?-xt execute
+;
+
+\ Return true if an item is a member of a list.
+\ This is meant to handle mixed type lists, and lists containing lists.
+: struct-list-member? ( item list -- flag )
+    \ Check arg.
+    assert( tos is-list? )
+
+    list-get-links                                  \ item link
+    begin
+        ?dup
+    while                                           \ item link
+        dup link-get-data                           \ item link link-data
+        #2 pick swap                                \ item link item link-data
+
+        dup is-struct?-xt execute                   \ item link item link-data bool
+        if
+            over is-struct?-xt execute              \ item link item link-data bool
+            if
+                \ Both are structs.
+
+                \ Check if they are the same struct.
+                over struct-get-id                  \ item link item link-data id
+                over struct-get-id                  \ item link item link-data id id
+                =                                   \ item link item link-data bool
+                if
+                    \ They are the same struct types.
+                    dup is-list?                    \ item link item link-data bool
+                    if
+                        struct-lists-eq-any-order2?     \ item link bool
+                        if
+                            2drop
+                            true
+                            exit
+                        then
+                    else
+                        dup struct-get-id              \ item link item link-data id
+                        structinfo-list-store           \ item link item link-data id snf-lst
+
+                        structinfo-list-find            \ item link item link-data, snfx t | f
+                        if
+                            structinfo-get-eq-xt        \ item link item link-data xt
+                            dup [ ' noop ] literal =    \ item link item link-data xt bool
+                            if
+                                2drop drop              \ item link
+                            else
+                                execute                 \ item link bool
+                                if
+                                    2drop
+                                    true
+                                    exit
+                                then
+                            then
+                        else
+                            2drop                       \ item link
+                        then
+                    then
+                else
+                    \ They are not the same struct types.
+                    2drop                           \ item link
+                then
+            else
+                \ One is a struct, one is not.
+                2drop                               \ item link
+            then
+        else
+            over is-struct?                         \ item link item link-data bool
+            if
+                \ One is a struct, one is not.
+                2drop                               \ item link
+            else
+                \ None are a struct.
+                =                                   \ item link bool
+                if
+                    2drop
+                    true
+                    exit
+                then
+            then
+        then
+
+        link-get-next                               \ item link-next
+    repeat
+
+    \ Cleanup, return.                              \ item
+    drop
+    false
+;
+
+\ Return true if two lists of mixed items, and lists, are equal.
+\ This is meant to handle mixed type lists, and lists containing lists.
+\ Order within a list does not matter.
+: struct-lists-eq-any-order? ( lst1 lst0 -- bool )
+    \ Check args.
+    assert( tos is-list? )
+    assert( nos is-list? )
+
+    \ Check lengths.
+    over list-get-length    \ lst1 lst0 len1
+    over list-get-length    \ lst1 lst0 len1 len0
+    <>                      \ lst1 lst0 bool
+    if
+        2drop
+        false
+        exit
+    then
+
+    \ Check each list item.
+    list-get-links          \ lst1 lst0-lnk
+    over list-get-links     \ lst1 lst0-lnk lst1-lnk
+
+    begin
+        ?dup
+    while
+        \ Check for sub-lists.
+        over link-get-data                              \ lst1 lst0-lnk lst1-lnk itm0
+        #3 pick                                         \ lst1 lst0-lnk lst1-lnk itm0 lst1
+        struct-list-member?                             \ lst1 lst0-lnk lst1-lnk bool
+        ifnot
+            2drop drop
+            false
+            exit
+        then
+
+        link-get-next swap
+        link-get-next swap
+    repeat
+                            \ lst1 lst0-lnk
+    2drop
+    true
+;
+
+' struct-lists-eq-any-order? to struct-lists-eq-any-order?-xt
+

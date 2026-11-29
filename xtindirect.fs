@@ -207,5 +207,6 @@
 
 ' xtabort value region-list-regions-state-in-xt
 
+' xtabort value struct-lists-eq-any-order?-xt
 
 

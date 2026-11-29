@@ -849,9 +849,10 @@
 
         \ Init expected corners.
         s" (((crn s1100 rXX00 (s1101 s1110)) (crn s1110 rXX10 (s1111 s1100)) (crn s1101 rXX01 (s1100 s1111)) (crn s1111 rXX11 (s1110 s1101))))" list-from-string-a    \ crn-clstrs' crn-clstrs-tst'
+        cr ." test:   " dup .struct-list cr
 
-        [ ' corner-lists-eq? ] literal      \ crn-clstrs' crn-clstrs-tst' xt
-        #2 pick #2 pick struct-lists-eq?    \ crn-clstrs' crn-clstrs-tst' bool
+        \ 2dup struct-lists-eq-in-order?
+        2dup struct-lists-eq-any-order?
         invert abort" unexpected results?"
 
         struct-list-deallocate
