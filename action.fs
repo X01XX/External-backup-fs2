@@ -647,10 +647,13 @@ action-groups-disp                      cell+   constant action-function-disp   
     s"     Corners:              " #2 pick action-get-corners .struct-list-prefix
     cr
     dup action-get-corner-clusters list-get-length
-    #2 < if
-        s"     Corner cluster:       " #2 pick action-get-corner-clusters .struct-list-prefix
-    else
-        s"     Corner clusters:      " #2 pick action-get-corner-clusters .struct-list-prefix
+    0>
+    if
+        dup action-get-corner-clusters
+        foreach
+            s"     Corner cluster:       " #2 pick .struct-list-prefix
+            drop
+        next-item
     then
     cr
     s"     Groups:               " #2 pick action-get-groups .struct-list-prefix
@@ -1318,147 +1321,263 @@ action-groups-disp                      cell+   constant action-function-disp   
     \ cr ." : action-update-groups-from-corner-clusters: end: " .stack cr
 ;
 
-\ Process adjacent, incompatible, pairs to set the corner cluster list.
-: action-corner-cluster-calc ( act0 -- )
+\ Return a list of defining parts, per defining region.
+: action-defining-region-parts-per-region ( act0 -- defregdefparts-lst t | f )
     \ Check args.
     assert( tos is-action? )
 
-    dup action-get-adj-pairs            \ act0 pr-lst
-    dup list-get-length                 \ act0 pr-lst len
-    0= if
-        drop list-new
-        swap _action-update-corner-clusters
-        exit
-    then
+    action-get-defining-regions                 \ def-lst
 
-    over action-get-adj-regions         \ act0 pr-lst pos-regs
+    \ Init return list.
+    list-new swap                               \ ret-lst def-lst
+    dup                                         \ ret-lst def-lst def-lst
 
-    \ Calc defining regions.
-    dup region-list-defining-regions    \ act0 pr-lst pos-regs def-regs'
-    dup list-get-length                 \ act0 pr-lst pos-regs def-regs' len
-    0= if
-        list-deallocate
-        2drop                           \ act0
-        list-new                        \ act0 lst
-        swap _action-update-corner-clusters
-        exit
-    then
-    \ cr ." Defining regions: " dup .region-list cr
+    foreach                                     \ ret-lst def-lst reg-lnk regx
 
-    \ Init state cluster list.
-    list-new                            \ act0 pr-lst pos-regs def-regs' sta-clstrs'
+        \ Init temp list.
+        list-new swap                           \ ret-lst def-lst reg-lnk tmp-lst' regx
 
-    \ Get states list.
-    #3 pick region-list-states          \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst'
-    \ cr ." States: " dup .struct-list cr
+        \ Create target list.
+        2dup swap                               \ ret-lst def-lst reg-lnk tmp-lst' regx regx tmp-lst'
+        list-push-struct                        \ ret-lst def-lst reg-lnk tmp-lst' regx
+        swap                                    \ ret-lst def-lst reg-lnk regx tmp-lst'
 
-    begin
-        dup list-is-not-empty?
-    while
-        \ Choose a random state to start a state list.
-        dup list-get-length                 \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' u
-        random                              \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' inx
-        over list-get-item                  \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta
-        list-new tuck list-push-struct      \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta-clstr'
+        \ Subtract all regions, except itself.
+        #3 pick                                 \ ret-lst def-lst reg-lnk regx tmp-lst' def-lst
 
-        \ Find states connected to states, using the pair list.
-        \ The list grows as new states are added to the end, increasing the number of loop cycles.
-        dup                                 \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta-clstr' sta-clstr'
-        foreach                             \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta-clstr' sta-clstr-lnk stax
-            #7 pick                         \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta-clstr' sta-clstr-lnk stax pr-lst'
-            region-list-states-connected-to \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta-clstr' sta-clstr-lnk sta-lst2'
+        foreach                                 \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk regy
 
-            \ Add states to list, no dups.
-            dup                             \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta-clstr' sta-clstr-lnk sta-lst2' sta-lst2'
-            #3 pick                         \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta-clstr' sta-clstr-lnk sta-lst2' sta-lst2' sta-clstr'
-            state-list-append-end-nodups    \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta-clstr' sta-clstr-lnk sta-lst2'
-            state-list-deallocate           \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta-clstr' sta-clstr-lnk
+            #3 pick                             \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk regy regx
+            <>                                  \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk bool
+            if
+                \ Region is not the target region.
+                dup link-get-data               \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk regy
+                #2 pick                         \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk regy tmp-lst'
+                region-list-any-intersection?   \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk bool
+
+                if
+                    \ There is a reason to subtract.
+                    dup link-get-data           \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk regy
+                    #2 pick                     \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk regy tmp-lst'
+                    region-list-subtract-region \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk rslt-lst'
+
+                    \ Replace the temp list with the new result.
+                    rot                         \ ret-lst def-lst reg-lnk regx reg-lnk rslt-lst' tmp-lst'
+                    region-list-deallocate      \ ret-lst def-lst reg-lnk regx reg-lnk rslt-lst'
+                    swap                        \ ret-lst def-lst reg-lnk regx rslt-lst' reg-lnk
+                then
+
+            then
+
         next-item
-                                        \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta-clstr'
+                                                \ ret-lst def-lst reg-lnk regx tmp-lst'
+        dup list-is-empty?
+        if
+            list-deallocate
+            drop
+        else
+            \ Build list item.
+            swap defregdefparts-new             \ ret-lst def-lst reg-lnk dfrgprts
 
-        \ Get states not collected, for the next loop cycle.
-        [ ' states-eq? ] literal            \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta-clstr' xt
-        #2 pick #2 pick                     \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta-clstr' xt sta-lst' sta-clstr'
-        list-difference-struct              \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta-clstr' sta-dif'
-
-        \ Store the state cluster.
-        swap                                \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta-dif' sta-clstr'
-        #3 pick                             \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta-dif' sta-clstr' sta-clstrs'
-        list-push-struct                    \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-lst' sta-dif'
-
-        \ Make new state list to parse out more clusters.
-        swap state-list-deallocate          \ act0 pr-lst pos-regs def-regs' sta-clstrs' sta-dif'
-    repeat
-
-    list-deallocate                         \ act0 pr-lst pos-regs def-regs' sta-clstrs'
-
-    \ cr ." State clusters: " dup .struct-list cr
-
-    \ Convert state clusters into adjacent pair clusters.
-
-    \ Init pair clusters list.
-    list-new                                \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs'
-    over                                    \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' sta-clstrs'
-
-    foreach                                 \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' sta-clstrs-lnk clstr
-        \ Convert state cluster to pair cluster.
-        state-list-to-pair-list             \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' sta-clstrs-lnk prs'
-
-        \ Store pair cluster.
-        #2 pick                             \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' sta-clstrs-lnk prs' pr-clstrs'
-        list-push-struct                    \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' sta-clstrs-lnk
+            \ Store item.
+            #3 pick                             \ ret-lst def-lst reg-lnk dfrgprts ret-lst
+            list-push-struct                    \ ret-lst def-lst reg-lnk
+        then
     next-item
-                                            \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs'
-    \ cr ." Pair clusters: " dup .struct-list cr
+                                                \ ret-lst def-lst
+    drop
+    check-list-return
+;
 
-    \ Calc possible regions for each pair cluster, keep correspondence to list position.
+\ Return a list of lists of possible anchor states.
+: action-get-possible-corners-from-cornertemplate-list ( crntmpl-lst1 act0 -- crn-lst t | f )
+    \ Check args.
+    assert( tos is-action? )
+    assert( nos is-cornertemplate-list? )
 
-    \ Init pairdata list.
-    list-new                                \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst'
+    \ Save ref to action.
+    tuck                                                \ act0 crntmpl-lst1 act0
 
-    over                                    \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst' pr-clstrs'
-    foreach                                 \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst' pr-clstr-lnk clstr-x
-        \ Calc possible regions for current pair cluster.
-        list-copy-struct
-        pairdata-new                        \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst' pr-clstr-lnk prdt-x'
+    \ Init corner list-of-lists.
+    list-new -rot                                       \ act0 sta-lol' crntmpl-lst1 act0
 
-        \ Store pairdata.
-        #2 pick                             \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst' pr-clstr-lnk prdt-x' prdt-lst'
-        list-push-end-struct                \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst' pr-clstr-lnk
+    \ Get list of states to try starting an anchor list.
+    action-get-adj-pairs region-list-states             \ act0 sta-lol' crntmpl-lst1 sta-lst'
+
+    dup                                                 \ act0 sta-lol'  crntmpl-lst1 sta-lst' sta-lst'
+    foreach                                             \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk sta-x
+        \ Check if the state is already used in an anchor list.
+        [ ' states-eq? ] literal swap                   \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk xt sta-x
+        #5 pick                                         \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk xt sta-x sta-lol'
+        list-member-recursive?                          \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk bool
+        ifnot
+            dup link-get-data                           \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk xt sta-x
+
+            #3 pick                                     \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk sta-x crntmpl-lst1
+            cornertemplate-list-predict-all-states      \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk, sta-lst2' t | f
+            if
+                \ cr ." sta set found: " dup .state-list cr
+                #4 pick                                 \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk sta-lst2' sta-lol'
+                list-push-struct                        \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk
+            then
+        then
     next-item
-                                            \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst'
+                                                        \ act0 sta-lol' crntmpl-lst1 sta-lst'
+    state-list-deallocate                               \ act0 sta-lol' crntmpl-lst1
 
-    \ cr s" Pairdata: " #2 pick .struct-list-prefix cr
+                                                        \ act0 sta-lol' crntmpl-lst1
 
-    \ Try removing an unneeded pairdata instance.
-    #3 pick over                            \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst' def-regs' prdt-lst'
-    pairdata-list-remove-unneeded-instances \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst', prdt-lst2' t | f
+    \ cr ." state lists: "  dup .struct-list cr
+
+    \ Find max number states already sampled, for any state list.
+    0                                                   \ act0 sta-lol' crntmpl-lst1 max-smpld
+    #2 pick                                             \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol'
+    foreach                                             \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x
+        \ cr ." sta lst: " dup .state-list
+        #5 pick action-get-squares                      \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x sqr-lst
+        square-list-number-states-in                    \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk num
+        \ space dup dec. cr
+        rot                                             \ act0 sta-lol' crntmpl-lst1 sta-lol-lnk num max-smpld
+        max swap                                        \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk
+    next-item
+                                                        \ act0 sta-lol' crntmpl-lst1 max-smpld
+    \ cr ." max num: " dup dec. cr
+
+    \ Find first state list with the max number of states already sampled,
+    \ and return a corner list.
+    #2 pick                                             \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol'
+    foreach                                             \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x
+        #5 pick action-get-squares                      \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x sqr-lst
+        square-list-number-states-in                    \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk num
+        #2 pick =                                       \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk bool
+        if
+            dup link-get-data                           \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x
+            \ cr ." selected: " dup .state-list cr
+            #3 pick                                     \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x crntmpl-lst1
+            \ cr ." crn tmplts: " dup .struct-list cr
+            cornertemplate-list-corners-from-states     \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk, crn-lst t | f
+            if
+                \ cr ." corners found: " dup .struct-list cr
+                2nip                                    \ act0 sta-lol' sta-lol-lnk crn-lst
+                nip                                     \ act0 sta-lol' crn-lst
+                swap struct-list-deallocate             \ act0 crn-lst
+                nip                                     \ crn-lst
+                true
+                exit
+            then
+        then
+    next-item
+                                                        \ act0 sta-lol' crntmpl-lst1 max-smpld
+    2drop                                               \ act0 sta-lol'
+    struct-list-deallocate                              \ act0
+    drop
+    false
+;
+
+: action-calc-minimum-corner-clusters ( act0 -- crn-clstrs t | f )
+    \ Check arg.
+    assert( tos is-action? )
+    \ cr ." action-calc-minimum-corner-clusters: start" cr
+
+    dup action-get-adj-pairs list-is-empty?
     if
-        \ cr s" Pairdata: 2: " #2 pick .struct-list-prefix cr
-        swap pairdata-list-deallocate       \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst2'
-    else
-        \ cr ." No unneeded instance found" cr
+        drop
+        false
+        \ cr ." action-calc-minimum-corner-clusters: exit 0.1" cr
+        exit
     then
 
-    \ Get corner list(s).
-    #4 pick                                 \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst' pos-regs'
-    over                                    \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst' pos-regs' prdt-lst'
-    pairdata-list-to-corner-list            \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst' crnclstr-lst'
-    \ dup foreach                             \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst' crnclstr-lst' crnclstr-lnk crnclstr-x
-        \ cr s" Corner cluster: " #2 pick .struct-list-prefix cr
-    \    drop
-    \ next-item
-                                            \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst' crnclstr-lst'
-    #7 pick                                 \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst' crnclstr-lst' act0
-    _action-update-corner-clusters          \ act0 pr-lst pos-regs def-regs' sta-clstrs' pr-clstrs' prdt-lst'
+    dup action-get-defining-regions list-is-empty?
+    if
+        drop
+        false
+        \ cr ." action-calc-minimum-corner-clusters: exit 0.2" cr
+        exit
+    then
 
-    \ Deallocate.
-    pairdata-list-deallocate
-    struct-list-deallocate
-    struct-list-deallocate
-    region-list-deallocate                  \ act0 pr-lst pos-regs
-    2drop
-    drop
+    dup action-get-defining-regions list-get-length #2 <
+    if
+        drop
+        false
+        \ cr ." action-calc-minimum-corner-clusters: exit 0.3" cr
+        exit
+    then
+
+    dup action-defining-region-parts-per-region                     \ act0, defregdefparts-lst' t | f
+    ifnot
+        drop
+        false
+        \ cr ." action-calc-minimum-corner-clusters: exit 1" cr
+        exit
+    then
+
+    \ cr s" def reg def prts: " #2 pick .struct-list-prefix
+
+    dup defregdefparts-list-to-defreg-cong-parts-list               \ act0 defregdefparts-lst', defregcongparts-lst' t | f
+    ifnot
+        struct-list-deallocate
+        drop
+        false
+        \ cr ." action-calc-minimum-corner-clusters: exit 2" cr
+        exit
+    then
+
+    \ cr s" def reg cong prts: " #2 pick .struct-list-prefix
+
+    dup defregcongparts-list-to-defregcts-list                      \ act0 defregdefparts-lst', defregcongparts-lst', defregcts-lst' t | f
+    ifnot
+        struct-list-deallocate
+        struct-list-deallocate
+        drop
+        false
+        \ cr ." action-calc-minimum-corner-clusters: exit 3" cr
+        exit
+    then
+
+    \ cr s" def reg cts: " #2 pick .struct-list-prefix
+
+    dup
+    defregcts-list-cornertemplate-clusters                          \ act0 defregdefparts-lst', defregcongparts-lst', defregcts-lst', crntmpl-clstrs' t | f
+    ifnot
+        struct-list-deallocate
+        struct-list-deallocate
+        struct-list-deallocate
+        drop
+        false
+        \ cr ." action-calc-minimum-corner-clusters: exit 4" cr
+        exit
+    then
+
+    \ cr s" Corner template clusters: " #2 pick .struct-list-prefix
+
+    swap struct-list-deallocate                                     \ act0 defregcongparts-lst' defregcts-lst' crntmpl-clstrs'
+    swap struct-list-deallocate                                     \ act0 defregcongparts-lst' crntmpl-clstrs'
+    swap struct-list-deallocate                                     \ act0 crntmpl-clstrs'
+
+    \ Develop corner cluster from incompatible pair states and cornertemplate list.
+
+    \ Init corner cluster list.
+    list-new                                                        \ act0 crntmpl-clstrs' crnclstr-lst'
+
+    over                                                            \ act0 crntmpl-clstrs' crnclstr-lst' crntmpl-clstrs'
+    foreach                                                         \ act0 crntmpl-clstrs' crnclstr-lst' crntmpl-clstrs-lnk crtnmpl-lst-x
+        \ cr ." process cornertemplates: " dup .cornertemplate-list cr
+
+        \ Test incompatible pair states.
+        #5 pick                                                     \ act0 crntmpl-clstrs' crnclstr-lst' crntmpl-clstrs-lnk crtnmpl-lst-x act0
+        action-get-possible-corners-from-cornertemplate-list        \ act0 crntmpl-clstrs' crnclstr-lst' crntmpl-clstrs-lnk, crn-lst' t | f
+        if
+            #2 pick                                                 \ act0 crntmpl-clstrs' crnclstr-lst' crntmpl-clstrs-lnk crn-lst' crnclstr-lst'
+            list-push-struct                                        \ act0 crntmpl-clstrs' crnclstr-lst' crntmpl-clstrs-lnk
+        then
+    next-item
+                                                                    \ act0 defregcts-lst' crnclstr-lst'
+
+    swap struct-list-deallocate                                     \ act0 crnclstr-lst'
+
+    nip
+    true
+    \ cr ." action-calc-minimum-corner-clusters: end" cr
 ;
 
 \ Calc corners, from action-defining-regions and
@@ -1511,10 +1630,16 @@ action-groups-disp                      cell+   constant action-function-disp   
     next-item
                                         \ pre-lst act0 stas-in1
     drop                                \ pre-lst act0
-    tuck _action-update-corners         \ act
+    tuck _action-update-corners         \ act0
 
     \ Calc and store corner clusters.
-    action-corner-cluster-calc
+    dup action-calc-minimum-corner-clusters \ act0, crn-clstrs t | f
+    if
+       \ ." replacing clusters: " over action-get-corner-clusters .struct-list
+       \ space ." with: " dup .struct-list cr
+        over _action-update-corner-clusters
+    then
+    drop
     \ cr ." action-calc-corners: end: " cr
 ;
 
@@ -2826,61 +2951,6 @@ action-groups-disp                      cell+   constant action-function-disp   
     \ cr ." action-calc-resolve-uncertainty-needs: end" cr
 ;
 
-\ Check corners for anchor discovery needs.
-\ That is check squares adjacent to an anchor,
-\ that are in more than one possible regions.
-: ?action-calc-anchor-discovery-needs ( sta1 act0 -- actned-lst t | f )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-state? )
-
-    \ Init return list.
-    list-new -rot                                   \ ret-lst cur-sta1 act0
-    dup action-get-corner-clusters                  \ ret-lst cur-sta1 act0 crnc-lst
-    list-is-not-empty?
-    if
-        \ Check action corner cluster list for anchor discovery needs.
-        dup action-get-corner-clusters              \ ret-lst cur-sta1 act0 crnc-lst
-        foreach                                     \ ret-lst cur-sta1 act0 crnc-lnk crncx
-            \ Check cluster corner list for anchor discovery needs.
-            foreach                                 \ ret-lst cur-sta1 act0 crnc-lnk crn-lnk crnx
-                #3 pick                             \ ret-lst cur-sta1 act0 crnc-lnk crn-lnk crnx act0
-                action-check-corner-for-new-anchors \ ret-lst cur-sta1 act0 crnc-lnk crn-lnk, ned-lst' t | f
-                if
-                    dup                             \ ret-lst cur-sta1 act0 crnc-lnk crn-lnk ned-lst' ned-lst'
-                    #6 pick                         \ ret-lst cur-sta1 act0 crnc-lnk crn-lnk ned-lst' ned-lst' ret-lst
-                    list-append-struct              \ ret-lst cur-sta1 act0 crnc-lnk crn-lnk ned-lst'
-                    actneed-list-deallocate         \ ret-lst cur-sta1 act0 crnc-lnk crn-lnk
-                then
-            next-item
-                                                    \ ret-lst cur-sta1 act0 crnc-lnk
-        next-item
-                                                    \ ret-lst cur-sta1 act0
-    else
-        \ Check action corner list for anchor discovery needs.
-        dup action-get-corners                      \ ret-lst cur-sta1 act0 crn-lst
-        list-is-not-empty?                          \ ret-lst cur-sta1 act0
-        if
-            dup  action-get-corners                 \ ret-lst cur-sta1 act0 crn-lst
-            foreach                                 \ ret-lst cur-sta1 act0 crn-lnk crnx
-                #2 pick                             \ ret-lst cur-sta1 act0 crn-lnk crnx act0
-                action-check-corner-for-new-anchors \ ret-lst cur-sta1 act0 crn-lnk, ned-lst' t | f
-                if
-                    dup                             \ ret-lst cur-sta1 act0 crn-lnk ned-lst' ned-lst'
-                    #5 pick                         \ ret-lst cur-sta1 act0 crn-lnk ned-lst' ned-lst' ret-lst
-                    list-append-struct              \ ret-lst cur-sta1 act0 crn-lnk ned-lst'
-                    actneed-list-deallocate         \ ret-lst cur-sta1 act0 crn-lnk
-                then
-            next-item
-                                                    \ ret-lst cur-sta1 act0
-        then
-                                                    \ ret-lst cur-sta1 act0
-    then
-
-    2drop
-    check-list-return
-;
-
 \ Return action needs, if any.
 : action-get-needs ( cur-sta1 act0 -- ned-lst t | f )
     \ Check args.
@@ -3223,232 +3293,3 @@ action-groups-disp                      cell+   constant action-function-disp   
     nip                                     \ def-regs'
 ;
 
-\ Return a list of defining parts, per defining region.
-: action-defining-region-parts-per-region ( act0 -- defregdefparts-lst t | f )
-    \ Check args.
-    assert( tos is-action? )
-
-    action-get-defining-regions                 \ def-lst
-
-    \ Init return list.
-    list-new swap                               \ ret-lst def-lst
-    dup                                         \ ret-lst def-lst def-lst
-
-    foreach                                     \ ret-lst def-lst reg-lnk regx
-
-        \ Init temp list.
-        list-new swap                           \ ret-lst def-lst reg-lnk tmp-lst' regx
-
-        \ Create target list.
-        2dup swap                               \ ret-lst def-lst reg-lnk tmp-lst' regx regx tmp-lst'
-        list-push-struct                        \ ret-lst def-lst reg-lnk tmp-lst' regx
-        swap                                    \ ret-lst def-lst reg-lnk regx tmp-lst'
-
-        \ Subtract all regions, except itself.
-        #3 pick                                 \ ret-lst def-lst reg-lnk regx tmp-lst' def-lst
-
-        foreach                                 \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk regy
-
-            #3 pick                             \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk regy regx
-            <>                                  \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk bool
-            if
-                \ Region is not the target region.
-                dup link-get-data               \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk regy
-                #2 pick                         \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk regy tmp-lst'
-                region-list-any-intersection?   \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk bool
-
-                if
-                    \ There is a reason to subtract.
-                    dup link-get-data           \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk regy
-                    #2 pick                     \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk regy tmp-lst'
-                    region-list-subtract-region \ ret-lst def-lst reg-lnk regx tmp-lst' reg-lnk rslt-lst'
-
-                    \ Replace the temp list with the new result.
-                    rot                         \ ret-lst def-lst reg-lnk regx reg-lnk rslt-lst' tmp-lst'
-                    region-list-deallocate      \ ret-lst def-lst reg-lnk regx reg-lnk rslt-lst'
-                    swap                        \ ret-lst def-lst reg-lnk regx rslt-lst' reg-lnk
-                then
-
-            then
-
-        next-item
-                                                \ ret-lst def-lst reg-lnk regx tmp-lst'
-        dup list-is-empty?
-        if
-            list-deallocate
-            drop
-        else
-            \ Build list item.
-            swap defregdefparts-new             \ ret-lst def-lst reg-lnk dfrgprts
-
-            \ Store item.
-            #3 pick                             \ ret-lst def-lst reg-lnk dfrgprts ret-lst
-            list-push-struct                    \ ret-lst def-lst reg-lnk
-        then
-    next-item
-                                                \ ret-lst def-lst
-    drop
-    check-list-return
-;
-
-\ Return a list of lists of possible anchor states.
-: action-get-possible-corners-from-cornertemplate-list ( crntmpl-lst1 act0 -- crn-lst t | f )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-cornertemplate-list? )
-
-    \ Save ref to action.
-    tuck                                                \ act0 crntmpl-lst1 act0
-
-    \ Init corner list-of-lists.
-    list-new -rot                                       \ act0 sta-lol' crntmpl-lst1 act0
-
-    \ Get list of states to try starting an anchor list.
-    action-get-adj-pairs region-list-states             \ act0 sta-lol' crntmpl-lst1 sta-lst'
-
-    dup                                                 \ act0 sta-lol'  crntmpl-lst1 sta-lst' sta-lst'
-    foreach                                             \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk sta-x
-        \ Check if the state is already used in an anchor list.
-        [ ' states-eq? ] literal swap                   \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk xt sta-x
-        #5 pick                                         \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk xt sta-x sta-lol'
-        list-member-recursive?                          \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk bool
-        ifnot
-            dup link-get-data                           \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk xt sta-x
-
-            #3 pick                                     \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk sta-x crntmpl-lst1
-            cornertemplate-list-predict-all-states      \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk, sta-lst2' t | f
-            if
-                cr ." sta set found: " dup .state-list cr
-                #4 pick                                 \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk sta-lst2' sta-lol'
-                list-push-struct                        \ act0 sta-lol' crntmpl-lst1 sta-lst' sta-lnk
-            then
-        then
-    next-item
-                                                        \ act0 sta-lol' crntmpl-lst1 sta-lst'
-    state-list-deallocate                               \ act0 sta-lol' crntmpl-lst1
-
-                                                        \ act0 sta-lol' crntmpl-lst1
-
-    cr ." state lists: "  dup .struct-list cr
-
-    \ Find max number states already sampled, for any state list.
-    0                                                   \ act0 sta-lol' crntmpl-lst1 max-smpld
-    #2 pick                                             \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol'
-    foreach                                             \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x
-        cr ." sta lst: " dup .state-list
-        #5 pick action-get-squares                      \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x sqr-lst
-        square-list-number-states-in                    \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk num
-        space dup dec. cr
-        rot                                             \ act0 sta-lol' crntmpl-lst1 sta-lol-lnk num max-smpld
-        max swap                                        \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk
-    next-item
-                                                        \ act0 sta-lol' crntmpl-lst1 max-smpld
-    cr ." max num: " dup dec. cr
-
-    \ Find first state list with the max number of states already sampled,
-    \ and return a corner list.
-    #2 pick                                             \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol'
-    foreach                                             \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x
-        #5 pick action-get-squares                      \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x sqr-lst
-        square-list-number-states-in                    \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk num
-        #2 pick =                                       \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk bool
-        if
-            dup link-get-data                           \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x
-            cr ." selected: " dup .state-list cr
-            #3 pick                                     \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x crntmpl-lst1
-            cornertemplate-list-corners-from-states     \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk, crn-lst t | f
-            invert abort" no corners?"
-
-            cr ." corners found: " dup .struct-list cr
-            2nip                                        \ act0 sta-lol' sta-lol-lnk crn-lst
-            nip                                         \ act0 sta-lol' crn-lst
-            swap struct-list-deallocate                 \ act0 crn-lst
-            nip                                         \ crn-lst
-            true
-            exit
-        then
-    next-item
-
-    cr ." unexpected drop-through?" cr abort
-;
-
-: action-calc-minimum-corners ( act0 -- crn-clstrs t | f )
-    \ Check arg.
-    assert( tos is-action? )
-
-    dup action-get-adj-pairs list-is-empty? if drop false exit then
-    dup action-get-defining-regions list-is-empty? if drop false exit then
-    dup action-get-defining-regions list-get-length #2 < if drop false exit then
-
-    dup action-defining-region-parts-per-region                     \ act0, defregdefparts-lst' t | f
-    ifnot
-        drop
-        false
-        exit
-    then
-
-    cr s" def reg def prts: " #2 pick .struct-list-prefix
-
-    dup defregdefparts-list-to-defreg-cong-parts-list               \ act0 defregdefparts-lst', defregcongparts-lst' t | f
-    ifnot
-        struct-list-deallocate
-        drop
-        false
-        exit
-    then
-
-    cr s" def reg cong prts: " #2 pick .struct-list-prefix
-
-    dup defregcongparts-list-to-defregcts-list                      \ act0 defregdefparts-lst', defregcongparts-lst', defregcts-lst' t | f
-    ifnot
-        struct-list-deallocate
-        struct-list-deallocate
-        drop
-        false
-        exit
-    then
-
-    cr s" def reg cts: " #2 pick .struct-list-prefix
-
-    dup
-    defregcts-list-cornertemplate-clusters                          \ act0 defregdefparts-lst', defregcongparts-lst', defregcts-lst', crntmpl-clstrs' t | f
-    ifnot
-        struct-list-deallocate
-        struct-list-deallocate
-        struct-list-deallocate
-        drop
-        false
-        exit
-    then
-
-    cr s" Corner template clusters: " #2 pick .struct-list-prefix
-
-    swap struct-list-deallocate                                     \ act0 defregcongparts-lst' defregcts-lst' crntmpl-clstrs'
-    swap struct-list-deallocate                                     \ act0 defregcongparts-lst' crntmpl-clstrs'
-    swap struct-list-deallocate                                     \ act0 crntmpl-clstrs'
-
-    \ Develop corner cluster from incompatible pair states and cornertemplate list.
-
-    \ Init corner cluster list.
-    list-new                                                        \ act0 crntmpl-clstrs' crnclstr-lst'
-
-    over                                                            \ act0 crntmpl-clstrs' crnclstr-lst' crntmpl-clstrs'
-    foreach                                                         \ act0 crntmpl-clstrs' crnclstr-lst' crntmpl-clstrs-lnk crtnmpl-lst-x
-    cr .stack cr
-        cr ." process cornertemplates: " dup .cornertemplate-list cr
-
-        \ Test incompatible pair states.
-        #5 pick                                                     \ act0 crntmpl-clstrs' crnclstr-lst' crntmpl-clstrs-lnk crtnmpl-lst-x act0
-        action-get-possible-corners-from-cornertemplate-list        \ act0 crntmpl-clstrs' crnclstr-lst' crntmpl-clstrs-lnk, crn-lst' t | f
-        if
-            #2 pick                                                 \ act0 crntmpl-clstrs' crnclstr-lst' crntmpl-clstrs-lnk crn-lst' crnclstr-lst'
-            list-push-struct                                        \ act0 crntmpl-clstrs' crnclstr-lst' crntmpl-clstrs-lnk
-        then
-    next-item
-                                                                    \ act0 defregcts-lst' crnclstr-lst'
-
-    swap struct-list-deallocate                                     \ act0 crnclstr-lst'
-
-    nip
-    true
-;

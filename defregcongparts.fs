@@ -158,17 +158,14 @@ defregcongparts-region-disp    cell+   constant defregcongparts-parts-disp   \ A
 
     \ Init defregcts list.
     list-new                                        \ dfrgcprts-lst0 dfrgcts-lst'
+
     over                                            \ dfrgcprts-lst0 dfrgcts-lst' dfrgcprts-lst0
     foreach                                         \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx
-        \ cr ." def-cngrsx: " dup .struct-list
-        \ dup list-get-first-item space .region
-        \ dup list-get-first-item region-number-edges space ." edgs " dec.
-
         dup defregcongparts-get-region region-number-edges
         over defregcongparts-get-parts list-get-length  \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx nedgs len
         over <                                      \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx nedgs bool
         if
-            drop                                    \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx
+            2drop                                   \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk
         else
             over defregcongparts-get-parts          \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx nedgs cngrsx
             any-x-of-n                              \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx crgrsx-lol'
@@ -184,7 +181,9 @@ defregcongparts-region-disp    cell+   constant defregcongparts-parts-disp   \ A
                 region-list-common-intersection     \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx crgrsx-lol' ct-lst' crgrs-lnk, reg t | f
                 if
                     \ Make corner template.
-                    over link-get-data swap         \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx crgrsx-lol' ct-lst' crgrs-lnk crgrsx reg
+                    over link-get-data swap         \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx crgrsx-lol' ct-lst' crgrs-lnk crgrsx int-reg
+                    #5 pick                         \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx crgrsx-lol' ct-lst' crgrs-lnk crgrsx int-reg def-cnrgrsx
+                    defregcongparts-get-region      \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx crgrsx-lol' ct-lst' crgrs-lnk crgrsx int-reg def-reg
                     cornertemplate-new              \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx crgrsx-lol' ct-lst' crgrs-lnk, ct' t | f
                     invert abort" cornertemplate-new failed?"
 
@@ -209,13 +208,12 @@ defregcongparts-region-disp    cell+   constant defregcongparts-parts-disp   \ A
                 #4 pick                             \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx crgrsx-lol' dfregctsx dfrgcts-lst'
                 list-push-struct                    \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx crgrsx-lol'
             then
+            struct-list-deallocate                  \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx
+            drop                                    \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk
         then
-        struct-list-deallocate                      \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx
-                                                    \ dfrgcprts-lst0 dfrgcts-lst' def-cnrgrs-lnk def-cngrsx
-        drop
     next-item
                                                     \ dfrgcprts-lst0 dfrgcts-lst'
-    cr s" def reg cts: " #2 pick .struct-list-prefix
+    \ cr s" def reg cts: " #2 pick .struct-list-prefix
 
     nip
     check-list-return

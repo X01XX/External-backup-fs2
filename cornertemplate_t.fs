@@ -1,6 +1,6 @@
 
 : cornertemplate-test-from-string
-    s" (ct r0011  (r0x11 r00x1))" list-from-string       \ lst t | f
+    s" (ct r0011 rX01X (r0x11 r00x1))" list-from-string       \ lst t | f
     invert abort" cornertemplate-test-from-string: list-from-string: string not parsed"
 
     \ Test.
@@ -9,7 +9,7 @@
 
     struct-list-deallocate
 
-    s" (ct r0011  (r0x11 r00x1))" string-to-stack        \ x* t | f
+    s" (ct r0011 rX01X (r0x11 r00x1))" string-to-stack        \ x* t | f
     invert abort" cornertemplate-test-new: string-to-stack: string not parsed"
 
     \ Test (uses list-from-string).
@@ -17,7 +17,7 @@
 
     cornertemplate-deallocate
 
-    s" (ct r0011  (r0x11 r00x1))" cornertemplate-from-string        \ regc t | f
+    s" (ct r0011 rX01X (r0x11 r00x1))" cornertemplate-from-string        \ regc t | f
     invert abort" cornertemplate-test-new: cornertemplate-from-string: cornertemplate not parsed"
 
     \ Test (uses list-from-string).

@@ -237,182 +237,6 @@
     cr ." action-test-corners2 - Ok"
 ;
 
-: ?action-test-anchor-discovery-corners
-    \ Init action.
-    [ ' noop ] literal
-    s" rXXXX 0" string-to-stack-a
-    action-new                              \ act
-
-    cr dup .action cr
-
-    \ Add 6->6
-    s" s0110->s0110" sample-from-string-a   \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    over action-add-sample drop             \ act
-
-    \ Add 4->5
-    s" s0100->s0101" sample-from-string-a   \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    over action-add-sample drop             \ act bool
-
-    \ Add 5->4
-    s" s0101->s0100" sample-from-string-a   \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    over action-add-sample drop             \ act
-
-    \ Add D->D
-    s" s1101->s1101" sample-from-string-a   \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    over action-add-sample drop             \ act
-
-    \ Add A->A
-    s" s1010->s1010" sample-from-string-a   \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    over action-add-sample drop             \ act
-
-    \ Add B->B
-    s" s1011->s1011" sample-from-string-a   \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    over action-add-sample drop             \ act
-
-    cr dup .action cr
-
-    dup action-get-corner-clusters          \ act crsc-lst
-    list-get-length #2 <> abort" Corner clusters len not 2?"
-
-    cr ." Getting actneeds ..." cr
-
-    s" s0101" state-from-string-a           \ act sta'
-    2dup swap                               \ act sta1 sta1 act
-    ?action-calc-anchor-discovery-needs      \ act sta', ned-lst' bool
-    if
-        cr s" Needs: " #2 pick .struct-list-prefix cr
-
-        \ Test needs.
-        s" s0111" state-from-string-a dup   \ act sta' ned-lst' stax' stax'
-        actneed-type-adisc                  \ act sta' ned-lst' stax' stax' typ
-        #3 pick                             \ act sta' ned-lst' stax' stax' typ ned-lst'
-        actneed-list-contains               \ act sta' ned-lst' stax' bool
-        invert abort" actneed list does not contain need for s0111, for anchor discovery?"
-        state-deallocate                    \ act sta' ned-lst'
-
-        s" s1100" state-from-string-a dup   \ act sta' ned-lst' stax' stax'
-        actneed-type-adisc                  \ act sta' ned-lst' stax' stax' typ
-        #3 pick                             \ act sta' ned-lst' stax' stax' typ ned-lst'
-        actneed-list-contains               \ act sta' ned-lst' stax' bool
-        invert abort" actneed list does not contain need for s0111, for anchor discovery?"
-        state-deallocate                    \ act sta' ned-lst'
-
-        actneed-list-deallocate
-    else
-        cr ." No needs" cr
-    then
-
-    cr over .action cr
-
-    \ Deallocate
-    state-deallocate
-    action-deallocate
-
-    \ Check for memory leaks.
-    check-project-deallocated
-
-    cr ." action-test-anchor-discovery-corners - Ok"
-;
-
-: ?action-test-anchor-discovery-clusters
-    \ Init action.
-    [ ' noop ] literal
-    s" rXXXX 0" string-to-stack-a
-    action-new                              \ act
-
-    cr dup .action cr
-
-    \ Add 5->4
-    s" s0101->s0100" sample-from-string-a   \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    over action-add-sample drop             \ act
-
-    \ Add D->D
-    s" s1101->s1101" sample-from-string-a   \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    over action-add-sample drop             \ act
-
-    \ Add 7->7
-    s" s0111->s0111" sample-from-string-a   \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    over action-add-sample drop             \ act
-
-    \ Add 8->7
-    s" s1000->s0111" sample-from-string-a   \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    2dup swap action-add-sample drop        \ act smpl
-    over action-add-sample drop             \ act
-
-    cr dup .action cr
-
-    dup action-get-corner-clusters          \ act crnc-lst
-    list-is-empty? abort" No corner clusters?"
-
-    cr ." Getting actneeds ..." cr
-
-    s" s0101" state-from-string-a           \ act sta'
-    2dup swap                               \ act sta' sta' act
-    ?action-calc-anchor-discovery-needs      \ act sta', ned-lst' bool
-    if
-        cr s" Needs: " #2 pick .struct-list-prefix cr
-
-        \ Test needs.
-        s" s1100" state-from-string-a dup   \ act sta' ned-lst' stax' stax'
-        actneed-type-adisc                  \ act sta' ned-lst' stax' stax' typ
-        #3 pick                             \ act sta' ned-lst' stax' stax' typ ned-lst'
-        actneed-list-contains               \ act sta' ned-lst' stax' bool
-        invert abort" actneed list does not contain need for s1100, for anchor discovery?"
-        state-deallocate                    \ act sta' ned-lst'
-
-        s" s1001" state-from-string-a dup   \ act sta' ned-lst' stax' stax'
-        actneed-type-adisc                  \ act sta' ned-lst' stax' stax' typ
-        #3 pick                             \ act sta' ned-lst' stax' stax' typ ned-lst'
-        actneed-list-contains               \ act sta' ned-lst' stax' bool
-        invert abort" actneed list does not contain need for s1001, for anchor discovery?"
-        state-deallocate                    \ act sta' ned-lst'
-
-        actneed-list-deallocate
-    else
-        cr ." No needs" cr
-    then
-
-    cr over .action cr
-
-    \ Deallocate
-    state-deallocate
-    action-deallocate
-
-    \ Check for memory leaks.
-    check-project-deallocated
-
-    cr ." action-test-anchor-discovery-clusters - Ok"
-;
-
 : action-test-calc-resolve-uncertainty-needs
     \ Init action.
     [ ' noop ] literal
@@ -622,139 +446,6 @@
     cr ." action-test-take-step-3 - Ok"
 ;
 
-: action-test-corner-cluster-calc
-    \ Init action.
-    [ ' noop ] literal
-    s" rXXXX 0" string-to-stack-a
-    action-new                                                      \ act
-
-    \ Init adjacent, dissimilar, pair list.
-    s" (rx100 r01x0 r1x01 rX001 r00x1 r011x r0x11 r110x r1X11 r00X0)"
-    list-from-string-a                  \ act' pr-lst'
-    cr ." Incompatible Pairs: " dup .struct-list cr
-
-    \ Calc regions from pairs.
-    2dup swap                                       \ act' pr-lst' pr-lst1 act'
-    action-calc-possible-regions-from-dis-pairs     \ act' pr-lst' pos-regs'
-    cr ." Possible regions: " dup .region-list cr
-
-    #2 pick _action-update-adj-regions              \ act' pr-lst'
-    over _action-update-adj-pairs                   \ act'
-
-    dup action-corner-cluster-calc                  \ act'
-    dup action-get-corner-clusters                  \ act' crnclstrs
-
-    \ Test cluster list.
-    dup list-get-length 1 <> abort" more than one cluster?"
-    dup list-get-first-item list-get-length #8 <> abort" not 8 corners?"
-
-    foreach                                         \ act' crnclstrs-lnk crnclstr-x
-        cr s" Corner cluster: " #2 pick .struct-list-prefix cr
-        drop
-    next-item
-
-    action-deallocate
-
-    \ Check for memory leaks.
-    check-project-deallocated
-
-    cr ." action-test-corner-cluster-calc - Ok"
-;
-
-: action-test-corner-cluster-calc2
-    \ Init action.
-    [ ' noop ] literal
-    s" rXXXX 0" string-to-stack-a
-    action-new                                                      \ act
-
-    \ Init adjacent, dissimilar, pair list.
-    s" (rx000 r00x0 r111x r1x11)"
-    list-from-string-a                  \ act' pr-lst'
-    cr ." Incompatible Pairs: " dup .struct-list cr
-
-    \ Calc regions from pairs.
-    2dup swap                                       \ act' pr-lst' pr-lst1 act'
-    action-calc-possible-regions-from-dis-pairs     \ act' pr-lst' pos-regs'
-    cr ." Possible regions: " dup .region-list cr
-
-    dup region-list-defining-regions
-    cr ." Defining regions: " dup .region-list cr
-    region-list-deallocate
-
-    #2 pick _action-update-adj-regions              \ act' pr-lst'
-    over _action-update-adj-pairs                   \ act'
-
-    dup action-corner-cluster-calc                  \ act'
-    dup action-get-corner-clusters                  \ act' crnclstrs
-
-    cr s" Corner Clusters: " #2 pick .struct-list-prefix cr
-
-    \ Test cluster list.
-    dup list-get-length #2 <> abort" not two clusters?"
-    drop
-
-    action-deallocate
-
-    \ Check for memory leaks.
-    check-project-deallocated
-
-    cr ." action-test-corner-cluster-calc2 - Ok"
-;
-
-: action-test-corner-cluster-calc3
-    \ Init action.
-    [ ' noop ] literal
-    s" rXXXX 0" string-to-stack-a
-    action-new                                                      \ act
-
-    \ Add 1->1
-    s" s0001->s0001" sample-from-string-a   \ act smpl
-    over action-add-sample drop             \ act
-
-    \ Add 7->7
-    s" s0111->s0111" sample-from-string-a   \ act smpl
-    over action-add-sample drop             \ act
-
-    \ Add 3->A
-    s" s0011->s1010" sample-from-string-a   \ act smpl
-    over action-add-sample drop             \ act
-
-    \ Add 6->F
-    s" s0110->s1111" sample-from-string-a   \ act smpl
-    over action-add-sample drop             \ act
-
-    \ Add 9->0
-    s" s1001->s0000" sample-from-string-a   \ act smpl
-    over action-add-sample drop             \ act
-
-    dup .action
-
-    s" s0101" state-from-string-a               \ act' sta'
-    dup                                         \ act' sta' sta'
-    #2 pick action-calc-resolve-uncertainty-needs   \ act' sta' ned-lst' t | f
-    if
-        cr s" Needs: " #2 pick .struct-list-prefix cr
-        struct-list-deallocate
-    else
-        cr ." Needs: None" cr
-    then
-
-    \ State would normally be kept alive by storage in a domain.
-    dup is-state?
-    if
-        state-deallocate
-    else
-        drop
-    then
-
-    action-deallocate
-
-    \ Check for memory leaks.
-    check-project-deallocated
-
-    cr ." action-test-corner-cluster-calc3 - Ok"
-;
-
 \ From defining regions:
 \
 \   Calc defining parts of defining regions.
@@ -770,7 +461,7 @@
 \ In cases where the defining regions were calculated by chance, non-optimal samples, the
 \ corners will suggest a more optimal set of samples, some of which may need to be sampled.
 \
-: action-test-calc-minimum-corners
+: action-test-calc-minimum-corner-clusters
     \ Init action.
     [ ' noop ] literal
     s" rXXXX 0" string-to-stack-a
@@ -839,7 +530,7 @@
     dup .action
 
     \ Run function.
-    dup action-calc-minimum-corners         \ crn-clstrs' t | f
+    dup action-calc-minimum-corner-clusters \ crn-clstrs' t | f
     if
         cr ." result: " dup .struct-list cr
 
@@ -857,6 +548,8 @@
 
         struct-list-deallocate
         struct-list-deallocate
+    else
+        cr ." no clusters?" cr abort
     then
 
     \ Deallocate.
@@ -865,7 +558,7 @@
     \ Check for memory leaks.
     check-project-deallocated
 
-    cr ." action-test-calc-minimum-corners - Ok"
+    cr ." action-test-calc-minimum-corner-clusters - Ok"
 ;
 
 : action-tests
@@ -874,15 +567,10 @@
     action-test-check-incompatible-pairs-for-changed-square
     action-test-corners
     action-test-corners2
-\    action-test-anchor-discovery-corners
-\    action-test-anchor-discovery-clusters
     action-test-calc-resolve-uncertainty-needs
     action-test-take-step-1
     action-test-take-step-2
     action-test-take-step-3
-    action-test-corner-cluster-calc
-    action-test-corner-cluster-calc2
-    action-test-corner-cluster-calc3
-    action-test-calc-minimum-corners
+    action-test-calc-minimum-corner-clusters
     cr
 ;

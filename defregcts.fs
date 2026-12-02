@@ -227,7 +227,7 @@ defregcts-region-disp cell+ constant defregcts-cts-disp     \ A list of corner t
 : defregcts-list-cornertemplate-clusters ( dfrgcts-lst0 -- cts-lol t | f)
     \ Check arg.
     assert( tos is-defregcts-list? )
-    cr ." defregcts-list-cornertemplate-clusters: start" cr
+    \ cr ." defregcts-list-cornertemplate-clusters: start" cr
 
     \ Make list of all corner templates.
     list-new                                        \ dfrgcts-lst0 crntmpl-lst1'
@@ -306,4 +306,5 @@ defregcts-region-disp cell+ constant defregcts-cts-disp     \ A list of corner t
     \ cr ." Corner template clusters: end: " dup .struct-list cr
 
     check-list-return
+    \ cr ." defregcts-list-cornertemplate-clusters: end" cr
 ;

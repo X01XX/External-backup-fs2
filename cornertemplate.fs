@@ -7,13 +7,15 @@
 \ with one complete corner cluster.
 
 #17317 constant cornertemplate-struct-id
-    #3 constant cornertemplate-struct-number-cells
+    #4 constant cornertemplate-struct-number-cells
 
 \ Struct fields
-0                                           constant cornertemplate-header-disp         \ 16-bits [0] struct id [1] use count
-cornertemplate-header-disp          cell+   constant cornertemplate-intersection-disp   \ A region that is a common intersection of multiple regions.
-cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp        \ Defining parts of a defining region.
-                                                                                        \ A region-list.
+0                                               constant cornertemplate-header-disp             \ 16-bits [0] struct id [1] use count
+cornertemplate-header-disp              cell+   constant cornertemplate-defining-region-disp    \ A defining region.
+cornertemplate-defining-region-disp     cell+   constant cornertemplate-congruent-regions-disp  \ Defining parts of a defining region, congruent with defining parts
+                                                                                                \ of an adjacent defining region.
+                                                                                                \ A region-list, with a common intersection.
+cornertemplate-congruent-regions-disp   cell+   constant cornertemplate-intersection-disp       \ A region that is a common intersection of multiple congruent regions.
 
 0 value cornertemplate-mma \ Storage for cornertemplate mma instance.
 
@@ -58,7 +60,7 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
 
     list-get-links          \ link
     link-get-data           \ data
-    is-cornertemplate?             \ bool
+    is-cornertemplate?      \ bool
     \ cr ." is-cornertemplate-list?: end: " dup .bool cr
 ;
 
@@ -84,43 +86,64 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
     !struct                             \ Set the field.
 ;
 
-\ Return the regions field from a cornertemplate instance.
-: cornertemplate-get-regions ( ct0 -- reg-lst )
+\ Return the congruent regions field from a cornertemplate instance.
+: cornertemplate-get-congruent-regions ( ct0 -- reg-lst )
     \ Check arg.
     assert( tos is-cornertemplate? )
 
-    cornertemplate-regions-disp +   \ Add offset.
-    @                               \ Fetch the field.
+    cornertemplate-congruent-regions-disp + \ Add offset.
+    @                                       \ Fetch the field.
 ;
 
-\ Set the regions field from a cornertemplate instance, use only in this file.
-: _cornertemplate-set-regions ( reg-lst1 ct0 -- )
+\ Set the congruent regions field from a cornertemplate instance, use only in this file.
+: _cornertemplate-set-congruent-regions ( reg-lst1 ct0 -- )
     \ Check args.
     assert( tos is-cornertemplate? )
     assert( nos is-region-list? )
 
     \ Store list
-    cornertemplate-regions-disp +   \ Add offset.
-    !struct                         \ Set the field.
+    cornertemplate-congruent-regions-disp + \ Add offset.
+    !struct                                 \ Set the field.
+;
+
+\ Return the defining region field from a cornertemplate instance.
+: cornertemplate-get-defining-region ( ct0 -- reg )
+    \ Check arg.
+    assert( tos is-cornertemplate? )
+
+    cornertemplate-defining-region-disp +   \ Add offset.
+    @                                       \ Fetch the field.
+;
+
+\ Set the defining region field from a cornertemplate instance, use only in this file.
+: _cornertemplate-set-defining-region ( reg1 ct0 -- )
+    \ Check args.
+    assert( tos is-cornertemplate? )
+    assert( nos is-region? )
+
+    \ Store list
+    cornertemplate-defining-region-disp +   \ Add offset.
+    !struct                                 \ Set the field.
 ;
 
 \ End accessors.
 
 \ Create a cornertemplate from a region and region-list.
-: cornertemplate-new ( reg-lst1 reg0 -- ct t | f )
-    \ Check arg.
+: cornertemplate-new ( reg-lst2 int-reg1 def-reg0 -- ct t | f )
+    \ Check args.
     assert( tos is-region? )
-    assert( nos is-region-list? )
+    assert( nos is-region? )
+    assert( 3os is-region-list? )
 
-    over region-list-common-intersection    \ reg-lst1 reg0, int' t | f
+    #2 pick region-list-common-intersection \ reg-lst2 int-reg1 def-reg0, int' t | f
     ifnot
         2drop
         false
         exit
     then
 
-    2dup regions-eq?                        \ reg-lst1 reg0, int' bool
-    swap region-deallocate                  \ reg-lst1 reg0 bool
+    #2 pick over regions-eq?                \ reg-lst2 int-reg1 def-reg0, int' bool
+    swap region-deallocate                  \ reg-lst2 int-reg1 def-reg0 bool
     ifnot
         2drop
         false
@@ -129,11 +152,12 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
 
     \ Allocate instance.
     cornertemplate-struct-id cornertemplate-mma
-    struct-allocate                         \ reg-lst1 reg0 ct
+    struct-allocate                             \ reg-lst2 int-reg1 def-reg0 ct
 
     \ Store fields.
-    tuck _cornertemplate-set-intersection   \ reg-lst1 ct
-    tuck _cornertemplate-set-regions        \ ct
+    tuck _cornertemplate-set-defining-region    \ reg-lst2 int-reg1 ct
+    tuck _cornertemplate-set-intersection       \ reg-lst2 ct
+    tuck _cornertemplate-set-congruent-regions  \ ct
     true
 ;
 
@@ -143,10 +167,9 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
     assert( tos is-cornertemplate? )
 
     ." (ct "
-    dup cornertemplate-get-intersection .region
-    space
-    cornertemplate-get-regions
-    space .region-list
+    dup cornertemplate-get-defining-region .region
+    dup cornertemplate-get-intersection space .region
+    cornertemplate-get-congruent-regions space .region-list
     ." )"
 ;
 
@@ -161,10 +184,13 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
     #2 <
     if
         \ Deallocate fields.
+        dup cornertemplate-get-defining-region
+        region-deallocate
+
         dup cornertemplate-get-intersection \ ct0 ct-lst
         region-deallocate
 
-        dup cornertemplate-get-regions      \ ct0 ct-lst
+        dup cornertemplate-get-congruent-regions      \ ct0 ct-lst
         region-list-deallocate
 
         \ Deallocate instance.
@@ -196,7 +222,7 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
     \ Check args.
     assert( tos is-cornertemplate-list? )
     assert( nos is-cornertemplate? )
-
+    \ cr ." cornertemplate-list-connections: start: " over .cornertemplate space dup .struct-list cr
     \ Init return list.
     list-new -rot                       \ crntmpl-lst crntmpl1 crntmpl-lst0
 
@@ -204,7 +230,9 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
         cornertemplate-get-intersection \ crntmpl-lst crntmpl1 crntmpl-lnk crnint-x
         #2 pick                         \ crntmpl-lst crntmpl1 crntmpl-lnk crnint-x crntmpl1
         cornertemplate-get-intersection \ crntmpl-lst crntmpl1 crntmpl-lnk crnint-x crnint1
-        regions-adjacent?               \ crntmpl-lst crntmpl1 crntmpl-lnk bool
+        2dup regions-adjacent? -rot     \ crntmpl-lst crntmpl1 crntmpl-lnk bool crnint-x crnint1
+        regions-intersect?              \ crntmpl-lst crntmpl1 crntmpl-lnk bool bool
+        or                              \ crntmpl-lst crntmpl1 crntmpl-lnk bool
         if
             \ Get other cornertemplate.
             dup link-get-data           \ crntmpl-lst crntmpl1 crntmpl-lnk crntmpl-x
@@ -216,6 +244,7 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
     next-item
                                         \ crntmpl-lst crntmpl1
     drop
+    \ cr ." cornertemplate-list-connections: end: " dup .struct-list cr
     check-list-return
 ;
 
@@ -253,7 +282,7 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
     \ cr ." cornertemplate-list-definition?: start: " dup .struct-list cr
 
     \ Check list length.
-    dup list-get-length #3 =
+    dup list-get-length #4 =
     ifnot
         drop false
         \ cr ." cornertemplate-list-definition?: exit 1: false" cr
@@ -287,17 +316,26 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
         exit
     then
 
-    \ Check regions.
+    \ Check defining region.
     dup list-get-third-item             \ lst third
-    is-region-list?
+    is-region?
     ifnot
         drop false
         \ cr ." cornertemplate-list-definition?: exit 5: false" cr
         exit
     then
 
+    \ Check congruent regions.
+    dup list-get-fourth-item            \ lst fourth
+    is-region-list?
+    ifnot
+        drop false
+        \ cr ." cornertemplate-list-definition?: exit 6: false" cr
+        exit
+    then
+
     \ Check regions have a common intersection, equal to the given intersection.
-    dup list-get-third-item             \ lst third
+    dup list-get-fourth-item            \ lst fourth
     region-list-common-intersection     \ lst, int' t | f
     if
         over list-get-second-item       \ lst int' ct-reg
@@ -305,12 +343,12 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
         swap region-deallocate          \ lst bool
         ifnot
             drop false
-            \ cr ." cornertemplate-list-definition?: exit 6: false" cr
+            \ cr ." cornertemplate-list-definition?: exit 7: false" cr
             exit
         then
     else
         drop false
-        \ cr ." cornertemplate-list-definition?: exit 7: false" cr
+        \ cr ." cornertemplate-list-definition?: exit 8: false" cr
         exit
     then
 
@@ -331,8 +369,9 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
     then
 
     \ Allocate new cornertemplate.
-    dup list-get-third-item                 \ lst reg-lst
-    swap list-get-second-item               \ reg-lst reg
+    dup list-get-fourth-item                \ lst reg-lst
+    swap dup list-get-second-item               \ reg-lst int-reg
+    swap list-get-third-item                \ reg-lst int-reg def-reg
     cornertemplate-new                      \ crn t | f
 
     \ cr ." cornertemplate-from-list: end: " dup if over .cornertemplate else ." cornertemplate-new failed?" then cr
@@ -403,12 +442,13 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
     \ Check args.
     assert( tos is-cornertemplate-list? )
     assert( nos is-state? )
+    \ cr ." cornertemplate-list-adjacent-intersections: start: " over .state space dup .struct-list cr
 
     \ Init return list.
     list-new -rot                       \ ret-lst sta1 crntmpl-lst0
     foreach                             \ ret-lst sta1 crntmpl-lnk crntmpl-x
         \ Check if the given state is adjacent to the cornertemplate intersection region.
-        cornertemplate-get-intersection \ ret-lst sta1 crntmpl-lnk ireg
+        cornertemplate-get-defining-region \ ret-lst sta1 crntmpl-lnk ireg
         #2 pick swap                    \ ret-lst sta1 crntmpl-lnk sta1 ireg
         region-xor-state                \ ret-lst sta1 crntmpl-lnk msk'
         dup mask-only-one-bit?          \ ret-lst sta1 crntmpl-lnk msk' bool
@@ -426,6 +466,7 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
     next-item
                                         \ ret-lst sta1
     drop
+    \ cr ." cornertemplate-list-adjacent-intersections: end: " dup .state-list cr
 ;
 
 \ Return a corner anchor list, given a state that is in one cornertemplate intersection,
@@ -514,16 +555,20 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
     \ Check args.
     assert( tos is-cornertemplate? )
     assert( nos is-state? )
+    \ cr ." cornertemplate-corner-from-state: start" cr
 
     2dup cornertemplate-get-intersection    \ sta1 crntmpl0 sta1 reg
     region-superset-of-state?               \ sta1 crntmpl0 bool
     if
-        cornertemplate-get-intersection     \ sta1 reg
+        cornertemplate-get-defining-region  \ sta1 def-reg
         corner-new                          \ crn t | f
     else
         2drop
         false
+        \ cr ." cornertemplate-corner-from-state: exit 1" cr
     then
+
+    \ cr ." cornertemplate-corner-from-state: end" cr
 ;
 
 \ Returna corner list from a state list and a corner template.
@@ -531,6 +576,7 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
     \ Check args.
     assert( tos is-cornertemplate? )
     assert( nos is-state-list? )
+    \ cr ." cornertemplate-corners-from-states : start" cr
 
     \ Init return list.
     list-new -rot                           \ ret-lst sta-lst1 crntmpl0
@@ -548,12 +594,14 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
     drop
 
     check-list-return
+    \ cr ." cornertemplate-corners-from-states : end" cr
 ;
 
 : cornertemplate-list-corners-from-states ( sta-lst1 crntmpl-lst0 -- crn-lst t | f )
     \ Check args.
     assert( tos is-cornertemplate-list? )
     assert( nos is-state-list? )
+    \ cr ." cornertemplate-list-corners-from-states: start" cr
 
     \ Init return list.
     list-new -rot                               \ ret-lst sta-lst1 crntmpl-lst0
@@ -569,12 +617,15 @@ cornertemplate-intersection-disp    cell+   constant cornertemplate-regions-disp
 
             corner-list-deallocate              \ ret-lst sta-lst1 crntmpl-lnk
         else
-            2drop drop
+            2drop
+            corner-list-deallocate
             false
+            \ cr ." cornertemplate-list-corners-from-states: exit 1" cr
             exit
         then
     next-item
                                                 \ ret-lst sta-lst1
     drop
     check-list-return
+    \ cr ." cornertemplate-list-corners-from-states: end" cr
 ;

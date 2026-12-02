@@ -780,8 +780,11 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     rot                             \ sqr-lst xt sta1
     #2 pick                         \ sqr-lst xt sta1 sqr-lst
     list-remove-struct              \ sqr-lst, sqr t | f
-    invert abort" group-change-first-square: square not removed?"
-
-    swap                            \ sqr sqr-lst
-    list-push-struct
+    if
+        swap                         \ sqr sqr-lst
+        list-push-struct
+    else
+        cr ." group-change-first-square: square not removed, make confirm-cluster need?" cr
+        drop
+    then
 ;

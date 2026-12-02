@@ -155,13 +155,6 @@ defregdefparts-region-disp  cell+   constant defregdefparts-parts-disp   \ A lis
     \ Check args.
     assert( tos is-defregdefparts-list? )
 
-\ def-regs: (rxx10 rxx11 rxx01 rxx00)
-\
-\ def reg def prts: (rxx10 (rxx10))
-\                  (rxx11 (rxx11))
-\                  (rxx01 (rxx01))
-\                  (rxx00 (rxx00))
-
     \ Init congruent regions list.
     list-new                                        \ dfrgprts-lst0 cngrs-regs'
 
@@ -202,7 +195,7 @@ defregdefparts-region-disp  cell+   constant defregdefparts-parts-disp   \ A lis
     next-item
                                                     \ dfrgprts-lst0 cngrs-regs'
 
-    cr ." cngrs: " dup .region-list cr
+    \ cr ." cngrs: " dup .region-list cr
 
     \ Collect congruent regions per defining regions.
 
@@ -232,7 +225,7 @@ defregdefparts-region-disp  cell+   constant defregdefparts-parts-disp   \ A lis
     region-list-deallocate                          \ dfrgprts-lst0 def-cnrgrs'
     nip                                             \ def-cnrgrs'
 
-    cr s" def reg / congr ints: " #2 pick .struct-list-prefix
+    \ cr s" def reg / congr ints: " #2 pick .struct-list-prefix
     check-list-return
 ;
 
