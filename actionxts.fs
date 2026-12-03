@@ -49,12 +49,11 @@
     assert( tos is-state? )
 
     dup state-get-number        \ csta cnum
-    dup invert #10 and #10 =    \ csta cnum bool
-    over #5 and #5 =            \ csta cnum bool bool
-    or                          \ csta cnum bool
-    if                          \ 0X0X, X1X1, overlap at 5
-        #15 xor                 \ csta rnum
-    else                        \ X01X, 1XX0, XX10, 10XX
+    dup #3  and #1 =            \ csta cnum bool
+    over #3 and #2 = or         \ csta cnum bool
+    if                          \ XX01, XX10
+        #3 xor                  \ csta rnum
+    else
         noop                    \ csta rnum
     then
 

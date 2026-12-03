@@ -17,11 +17,9 @@ actneed-target-disp    cell+   constant actneed-info-disp       \ Zero, or a Tok
 #2 value actneed-type-cls       \ Confirm logical structure.
 #3 value actneed-type-ils       \ Improve logical structure.
 #4 value actneed-type-cg        \ Confirm group.
-#5 value actneed-type-cas       \ Corner anchor state.
-#6 value actneed-type-cds       \ Corner adjacent, dissimilar, state.
-#7 value actneed-type-adisc     \ Anchor discovery.
-#8 value actneed-type-resunc    \ Resolve uncertainty.
-#8 value actneed-type-max
+#5 value actneed-type-resunc    \ Resolve uncertainty.
+#6 value actneed-type-cc        \ Confirm corner.
+#6 value actneed-type-max
 
 \ Return true if tos is a valid actneed type.
 : is-actneed-type? ( u -- bool )
@@ -198,20 +196,12 @@ actneed-target-disp    cell+   constant actneed-info-disp       \ Zero, or a Tok
             space ." Confirm group "
             dup actneed-get-info .token
         endof
-        actneed-type-cas of
-            space ." Corner confirm anchor square of group "
-            dup actneed-get-info .token
-        endof
-        actneed-type-cds of
-            space ." Corner confirm dissimilar square of group "
-            dup actneed-get-info .token
-        endof
-        actneed-type-adisc of
-            dup actneed-get-info space .token
-            space ." for anchor discovery "
-        endof
         actneed-type-resunc of
             space ." Resolve uncertainty in "
+            dup actneed-get-info .token
+        endof
+        actneed-type-cc of
+            space ." Confirm corner "
             dup actneed-get-info .token
         endof
         ." Unrecognized type value" abort

@@ -1,7 +1,7 @@
 \ Implement an Action struct and functions.
 
 #29717 constant action-struct-id
-   #14 constant action-struct-number-cells
+   #13 constant action-struct-number-cells
 
 \ Struct fields
 0                                               constant action-header-disp                         \ 16 bits, [0] Struct id, [1] Use count [2] Number bits ( 8 bits )
@@ -32,8 +32,7 @@ action-states-in-one-region-disp        cell+   constant action-defining-regions
                                                                                                     \ Developed from action-states-in-one-region,
                                                                                                     \ instead of doing a lot of region subtractions.
 
-action-defining-regions-disp            cell+   constant action-corners-disp                        \ A cornor list, from incompatible pairs and possible regions.
-action-corners-disp                     cell+   constant action-corner-clusters-disp                \ A list of corner clusters, a list of lists of corners.
+action-defining-regions-disp            cell+   constant action-corner-clusters-disp                \ A list of corner clusters, a list of lists of corners.
 action-corner-clusters-disp             cell+   constant action-groups-disp                         \ A group list.
 
 action-groups-disp                      cell+   constant action-function-disp                       \ A function to run to get a sample for a state.
@@ -302,25 +301,6 @@ action-groups-disp                      cell+   constant action-function-disp   
     !                       \ Set the field.
 ;
 
-\ Return the corner-list from an action instance.
-: action-get-corners ( act0 -- crn-lst )
-    \ Check arg.
-    assert( tos is-action? )
-
-    action-corners-disp +   \ Add offset.
-    @                       \ Fetch the field.
-;
-
-\ Set the corner-list of an action instance, use only in this file.
-: _action-set-corners ( crn-lst1 act0 -- )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-corner-list? )
-
-    action-corners-disp +   \ Add offset.
-    !struct                 \ Set the field.
-;
-
 \ Return the corner-cluster-list from an action instance.
 : action-get-corner-clusters ( act0 -- crn-lol )
     \ Check arg.
@@ -444,18 +424,6 @@ action-groups-disp                      cell+   constant action-function-disp   
     region-list-deallocate
 ;
 
-\ Update the corner list of an action instance, use only in this file.
-: _action-update-corners ( crn-lst1 act0 -- )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-corner-list? )
-
-    dup action-get-corners  \ crn-lst1 act0 crn-lst
-    -rot                    \ crn-lst crn-lst1 act0
-    _action-set-corners     \ crn-lst
-    corner-list-deallocate
-;
-
 \ Update the states-in-one-region list of an action instance, use only in this file.
 : _action-update-states-in-one-region ( sta-lst1 act0 -- )
     \ Check args.
@@ -531,7 +499,6 @@ action-groups-disp                      cell+   constant action-function-disp   
     list-new over _action-set-nadj-pairs
     list-new over _action-set-groups
     list-new over _action-set-states-in-one-region
-    list-new over _action-set-corners
     list-new over _action-set-corner-clusters
 ;
 
@@ -643,9 +610,6 @@ action-groups-disp                      cell+   constant action-function-disp   
         .region-list
     then
     cr
-    cr
-    s"     Corners:              " #2 pick action-get-corners .struct-list-prefix
-    cr
     dup action-get-corner-clusters list-get-length
     0>
     if
@@ -683,7 +647,6 @@ action-groups-disp                      cell+   constant action-function-disp   
         dup action-get-groups group-list-deallocate
         dup action-get-states-in-one-region state-list-deallocate
         dup action-get-defining-regions region-list-deallocate
-        dup action-get-corners corner-list-deallocate
         dup action-get-corner-clusters corner-lol-deallocate
 
         \ Deallocate instance.
@@ -1435,8 +1398,7 @@ action-groups-disp                      cell+   constant action-function-disp   
     foreach                                             \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x
         \ cr ." sta lst: " dup .state-list
         #5 pick action-get-squares                      \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x sqr-lst
-        square-list-number-states-in                    \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk num
-        \ space dup dec. cr
+        square-list-number-samples-in                   \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk num
         rot                                             \ act0 sta-lol' crntmpl-lst1 sta-lol-lnk num max-smpld
         max swap                                        \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk
     next-item
@@ -1448,7 +1410,7 @@ action-groups-disp                      cell+   constant action-function-disp   
     #2 pick                                             \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol'
     foreach                                             \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x
         #5 pick action-get-squares                      \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x sqr-lst
-        square-list-number-states-in                    \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk num
+        square-list-number-samples-in                   \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk num
         #2 pick =                                       \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk bool
         if
             dup link-get-data                           \ act0 sta-lol' crntmpl-lst1 max-smpld sta-lol-lnk sta-lst-x
@@ -1595,42 +1557,6 @@ action-groups-disp                      cell+   constant action-function-disp   
     \ Check arg.
     assert( tos is-action? )
     \ cr ." action-calc-corners: start: " cr
-
-    \ Init preliminary corner list.
-    list-new swap                       \ pre-lst act0
-    dup action-get-states-in-one-region \ pre-lst act0 stas-in1
-    over action-get-defining-regions    \ pre-lst act0 stas-in1 def-lst
-
-    foreach                             \ pre-lst act0 stas-in1 def-lnk regx
-        \ Get squares in only the current defining region.
-        #2 pick                         \ pre-lst act0 stas-in1 def-lnk regx stas-in1
-        state-list-in-region            \ pre-lst act0 stas-in1 def-lnk stas-in-reg'
-
-        \ cr ." For defining region: " over link-get-data .region space ." squares in: " dup .state-list cr
-        dup                             \ pre-lst act0 stas-in1 def-lnk stas-in-reg' stas-in-reg'
-        foreach                         \ pre-lst act0 stas-in1 def-lnk stas-in-reg' stas-in-lnk stax
-            \ Make corner.
-            #3 pick                     \ pre-lst act0 stas-in1 def-lnk stas-in-reg' stas-in-lnk stax def-lnk
-            link-get-data               \ pre-lst act0 stas-in1 def-lnk stas-in-reg' stas-in-lnk stax regx
-            corner-new                  \ pre-lst act0 stas-in1 def-lnk stas-in-reg' stas-in-lnk, crn' t | f
-            invert abort" corner-new failed?"
-            dup                         \ pre-lst act0 stas-in1 def-lnk stas-in-reg' stas-in-lnk crn' crn'
-            #6 pick                     \ pre-lst act0 stas-in1 def-lnk stas-in-reg' stas-in-lnk crn' crn' act0
-            action-corner-possible?     \ pre-lst act0 stas-in1 def-lnk stas-in-reg' stas-in-lnk crn' bool
-            if
-                \ Store corner.
-                #6 pick                 \ pre-lst act0 stas-in1 def-lnk stas-in-reg' stas-in-lnk crn' pre-lst
-                list-push-struct        \ pre-lst act0 stas-in1 def-lnk stas-in-reg' stas-in-lnk
-            else
-                corner-deallocate       \ pre-lst act0 stas-in1 def-lnk stas-in-reg' stas-in-lnk
-            then
-        next-item
-
-        state-list-deallocate
-    next-item
-                                        \ pre-lst act0 stas-in1
-    drop                                \ pre-lst act0
-    tuck _action-update-corners         \ act0
 
     \ Calc and store corner clusters.
     dup action-calc-minimum-corner-clusters \ act0, crn-clstrs t | f
@@ -2672,98 +2598,6 @@ action-groups-disp                      cell+   constant action-function-disp   
     false
 ;
 
-\ Check a corner for anchor discovery needs.
-: action-check-corner-for-new-anchors ( crn1 act0 -- ned-lst t | f )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-corner? )
-
-    \ Init return list.
-    list-new -rot                   \ ret-lst crn1 act0
-
-    \ Prep for loop.
-    dup action-get-possible-regions \ ret-lst crn1 act0 pos-regs
-    #2 pick                         \ ret-lst crn1 act0 pos-regs crn1
-    corner-get-adjacent-states      \ ret-lst crn1 act0 pos-regs ae-lst
-
-    foreach                         \ ret-lst crn1 act0 pos-regs ae-lnk ae-sta
-        #2 pick                     \ ret-lst crn1 act0 pos-regs ae-lnk ae-sta pos-regs
-        region-list-num-state-in    \ ret-lst crn1 act0 pos-regs ae-lnk num-in
-        1 >                         \ ret-lst crn1 act0 pos-regs ae-lnk bool
-        if
-            \ cr ." check ae state " dup link-get-data .state
-            dup link-get-data       \ ret-lst crn1 act0 pos-regs ae-lnk ae-sta
-            #2 pick                 \ ret-lst crn1 act0 pos-regs ae-lnk ae-sta pos-regs
-            region-list-state-in    \ ret-lst crn1 act0 pos-regs ae-lnk regs-in'
-            \ space ." in: " dup .region-list
-            dup                     \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in'
-            foreach                 \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk regx
-                \ space ." reg " dup .region
-                #3 pick             \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk regx ae-lnk
-                link-get-data swap  \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk stax regx
-                #6 pick             \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk stax regx act0
-                action-state-possible-anchor-for-region \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk bool
-                if
-                    \ space ." pos anchor"
-                    #2 pick link-get-data   \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk stax
-                    over link-get-data      \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk stax regx
-                    #6 pick                 \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk stax regx act0
-                    action-anchor-states-to-test    \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk, sta-lst' t | f
-                    if
-                        \ space ." test: " dup .state-list
-                        dup                 \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lst'
-                        foreach             \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk stay
-                            \ Build token for actneed.
-
-                            \ Start token.
-                            \ space dup .state
-                            s" adjacent, external, to " \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk stay c-addr u
-                            token-new                   \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk stay, tkn' t | f
-                            invert abort" token-new failed?"
-
-                            \ Add state string to token.
-                            #6 pick link-get-data       \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk stay tkn' stax
-                            state-string                \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk stay tkn' c-addr u
-                            #2 pick token-concatenate   \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk stay tkn' bool
-                            invert abort" token-concatenate failed?"
-
-                            s"  in "                    \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk stay tkn' c-addr u
-                            #2 pick token-concatenate   \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk stay tkn' bool
-                            invert abort" token-concatenate failed?"
-
-                            #4 pick link-get-data       \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk stay tkn' regx
-                            region-string               \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk stay tkn' c-addr u
-                            #2 pick token-concatenate   \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk stay tkn' bool
-                            invert abort" token-concatenate failed?"
-
-                            \ space dup .token
-
-                            \ Make need.
-                            swap                        \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk tkn' stay
-                            actneed-type-adisc          \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk tkn' stay typ
-                            #9 pick                     \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk tkn' stay typ act0
-                            action-get-inst-ids         \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk tkn' stay typ act-id dom-id
-                            actneed-new                 \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk aned'
-
-                            \ Save need.
-                            #9 pick list-push-struct    \ ret-lst crn1 act0 pos-regs ae-lnk regs-in' regs-in-lnk sta-lst' sta-lnk
-                        next-item
-                        state-list-deallocate
-                    then
-                else
-                    \ space ." not pos anchor"
-                then
-            next-item
-                                                        \ ret-lst crn1 act0 pos-regs ae-lnk regs-in'
-            region-list-deallocate
-        then
-    next-item
-
-                                                        \ ret-lst crn1 act0 pos-regs
-    2drop drop
-    check-list-return
-;
-
 \ Return a list of squares in a region, that have a region-local maximum pn value.
 : action-max-pn-squares-in-region ( reg1 act0 -- sqr-lst t | f )
     \ Check args.
@@ -2949,6 +2783,153 @@ action-groups-disp                      cell+   constant action-function-disp   
 
     check-list-return
     \ cr ." action-calc-resolve-uncertainty-needs: end" cr
+;
+
+\ Make a Confirm Corner need, given a state and corner.
+: action-make-need-cc ( sta2 crn1 act0 -- ned )
+    \ Check args.
+    assert( tos is-action? )
+    assert( nos is-corner? )
+    assert( 3os is-state? )
+
+    \ Make token, describing the corners
+    swap corner-string          \ sta2 act0 c-addr n
+    token-new                   \ sta2 act0 tkn t | f
+    invert abort" token-new failed?"
+    -rot                        \ tkn sta2 act0
+
+    actneed-type-cc swap        \ tkn sta2 typ act0
+    dup action-get-inst-id swap \ tkn sta2 typ act-id act0
+    action-get-dom-inst-id      \ tkn sta2 typ act-id dom-id
+
+    actneed-new
+;
+
+\ Return needs to confirm corner clusters.
+: action-get-corner-clusters-needs ( act0 -- ned-lst t | f )
+    \ Check arg.
+    assert( tos is-action? )
+
+    dup action-get-corner-clusters              \ act0 crn-clstrs
+    list-is-empty?
+    if
+        drop
+        false
+        exit
+    then
+
+    \ Init need-list, to return.
+    list-new swap                               \ ned-lst act0
+
+    \ Init state list, to avoid duplicate needs.
+    list-new swap                               \ ned-lst sta-lst' act0
+
+    \ Get corner clusters.
+    dup action-get-corner-clusters              \ ned-lst sta-lst' act0 crn-clstrs
+
+    \ For each cluster.
+    foreach                                         \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-x
+        \ For each corner of the current clsuter.
+        foreach                                     \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk crn-x
+            \ Check the anchor state.
+            corner-get-anchor-state                 \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk anc-sta
+
+            \ Check if the state has not been processed yet.
+            #4 pick                                 \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk anc-sta sta-lst'
+            state-list-state-in?                    \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk bool
+            ifnot
+                dup link-get-data                   \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk crn-x
+
+                \ Save state to state list.
+                dup corner-get-anchor-state         \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk crn-x anc-sta
+                #5 pick                             \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk crn-x anc-sta sta-lst'
+                list-push-struct                    \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk crn-x
+
+                \ Check state for need.
+                corner-get-anchor-state             \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk anc-sta
+
+                #3 pick                             \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk anc-sta act0
+                action-find-square                  \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk, sqr t | f
+                if
+                    square-get-pnc                  \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sqr bool
+                    ifnot
+                        \ Make a need for the state.
+                        dup link-get-data           \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk crn-x
+                        dup corner-get-anchor-state \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk crn-x sta-x
+                        swap                        \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-x crn-x
+                        #4 pick                     \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-x crn-x act0
+                        action-make-need-cc         \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk actned
+
+                        \ Store the need.
+                        #5 pick                     \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk actned ned-lst
+                        list-push-struct            \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk
+                    then
+                else
+                    \ Make a need for the state.
+                    dup link-get-data               \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk crn-x
+                    dup corner-get-anchor-state     \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk crn-x sta-x
+                    swap                            \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-x crn-x
+                    #4 pick                         \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-x crn-x act0
+                    action-make-need-cc             \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk actned
+
+                    \ Store the need.
+                    #5 pick                         \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk actned ned-lst
+                    list-push-struct                \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk
+                then
+            then
+                                                    \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk
+            \ Check the adjacent, external states.
+            dup link-get-data                       \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk crn-x
+
+            corner-get-adjacent-states              \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lst
+            foreach                                 \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk sta-x
+                \ Check if the state has not been processed yet.
+                #5 pick                             \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk sta-x sta-lst'
+                state-list-state-in?                \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk bool
+                ifnot
+                    \ Save state to state list.
+                    dup link-get-data               \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk sta-x
+                    #5 pick                         \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk sta-x sta-lst'
+                    list-push-struct                \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk
+
+                    \ Check state for need.
+                    dup link-get-data               \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk sta-x
+                    #4 pick                         \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk sta-x act0
+                    action-find-square              \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk, sqr t | f
+                    if
+                        square-get-pnc          \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk bool
+                        ifnot
+                            \ Make a need for the state.
+                            dup link-get-data       \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk sta-x
+                            #2 pick link-get-data   \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk sta-x crn-x
+                            #5 pick                 \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk sta-x crn-x act0
+                            action-make-need-cc     \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk actned
+
+                            \ Store the need.
+                            #6 pick                 \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk actned ned-lst
+                            list-push-struct        \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk
+                        then
+                    else
+                        \ Make a need for the state.
+                        dup link-get-data           \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk sta-x
+                        #2 pick link-get-data       \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk sta-x crn-x
+                        #5 pick                     \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk sta-x crn-x act0
+                        action-make-need-cc         \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk actned
+
+                        \ Store the need.
+                        #6 pick                     \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk actned ned-lst
+                        list-push-struct            \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk
+                    then
+                then
+            next-item
+                                                \ ned-lst sta-lst' act0 crn-clstrs-lnk crn-clstr-lnk
+        next-item
+                                                \ ned-lst sta-lst' act0 crn-clstrs-lnk
+    next-item
+
+                                                \ ned-lst sta-lst' act0
+    drop state-list-deallocate
+    check-list-return
 ;
 
 \ Return action needs, if any.
@@ -3223,21 +3204,21 @@ action-groups-disp                      cell+   constant action-function-disp   
     next-item
                                     \ ret-lst cur-sta1 act0
 
-\    #2 pick list-is-not-empty?
-\    if
-\        2drop
-\        true
-\        exit
-\    then
+    #2 pick list-is-not-empty?
+    if
+        2drop
+        true
+        exit
+    then
 
     \ Get anchor discovery needs.
-\    2dup action-calc-anchor-discovery-needs         \ ret-lst cur-sta1 act0, ned-lst' t | f
-\    if
-\        dup #4 pick                                 \ ret-lst cur-sta1 act0 ned-lst' ned-lst' ret-lst
-\        list-append-struct                          \ ret-lst cur-sta1 act0 ned-lst'
-\        actneed-list-deallocate                     \ ret-lst cur-sta1 act0
-\    then
-\
+    dup action-get-corner-clusters-needs         \ ret-lst cur-sta1 act0, ned-lst' t | f
+    if
+        dup #4 pick                                 \ ret-lst cur-sta1 act0 ned-lst' ned-lst' ret-lst
+        list-append-struct                          \ ret-lst cur-sta1 act0 ned-lst'
+        actneed-list-deallocate                     \ ret-lst cur-sta1 act0
+    then
+
     2drop                                           \ ret-lst
 
    \ cr ." action needs found: " dup list-get-length dec. cr

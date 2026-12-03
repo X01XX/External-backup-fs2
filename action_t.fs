@@ -83,7 +83,6 @@
     dup action-get-nadj-regions list-get-length 1 <> abort" invalid number of nadj regions"
     dup action-get-states-in-one-region list-get-length #3 <> abort" invalid number of states in one region"
     dup action-get-defining-regions list-get-length #3 <> abort" invalid number of defining regions"
-    dup action-get-corners list-get-length #3 <> abort" invalid number of corners"
     dup action-get-corner-clusters list-get-length 1 <> abort" invalid number of corner clusters"
 
     \ Deallocate
@@ -157,44 +156,7 @@
     cr ." action-test-check-incompatible-pairs-for-changed-square - Ok"
 ;
 
-: action-test-corners
-    \ Init action.
-    [ ' noop ] literal
-    s" rXXXX 0" string-to-stack-a
-    action-new                              \ act
-
-    cr dup .action cr
-
-    \ Add 5->5
-    s" s0101->s0101" sample-from-string-a   \ act smpl1
-    over action-add-sample drop             \ act
-
-    \ Add 7->F
-    s" s0111->s1111" sample-from-string-a   \ act smpl1
-    over action-add-sample drop             \ act
-
-    cr dup .action cr
-
-    \ Add 8->A
-    s" s1000->s1010" sample-from-string-a   \ act smpl1
-    over action-add-sample drop             \ act
-
-    cr dup .action cr
-
-    \ Test result.
-    dup action-get-corners                  \ act crns
-    list-get-length                         \ act len
-    1 <> abort" number corners ne 1?"
-
-    action-deallocate
-
-    \ Check for memory leaks.
-    check-project-deallocated
-
-    cr ." action-test-corners - Ok"
-;
-
-: action-test-corners2
+: action-test-corner-clusters
     \ Init action.
     [ ' noop ] literal
     s" rXXXX 0" string-to-stack-a
@@ -467,11 +429,11 @@
     s" rXXXX 0" string-to-stack-a
     action-new                                                      \ act
 
+    \ Form XX00.
+
     \ Add 0->0
     s" s0000->s0000" sample-from-string-a   \ act smpl
     over action-add-sample drop             \ act
-
-    \ Form XX00.
 
     \ Add 1->E
     s" s0001->s1110" sample-from-string-a   \ act smpl
@@ -509,8 +471,9 @@
     s" s1110->s0001" sample-from-string-a   \ act smpl
     over action-add-sample drop             \ act
 
-    \ Add C->C
-    s" s1100->s1100" sample-from-string-a   \ act smpl
+    \ Add E again, to give tho 11XX row more samples than the other rows.
+    \ The chosen corner cluster s/b C-D-F-E, with C not yet sampled.
+    s" s1110->s0001" sample-from-string-a   \ act smpl
     over action-add-sample drop             \ act
 
     \ Form XX10.
@@ -530,7 +493,7 @@
     dup .action
 
     \ Run function.
-    dup action-calc-minimum-corner-clusters \ crn-clstrs' t | f
+    dup action-calc-minimum-corner-clusters \ act, crn-clstrs' t | f
     if
         cr ." result: " dup .struct-list cr
 
@@ -545,6 +508,17 @@
         \ 2dup struct-lists-eq-in-order?
         2dup struct-lists-eq-any-order?
         invert abort" unexpected results?"
+
+        \ Check corner clusters needs.
+        #2 pick action-get-corner-clusters-needs    \ act crn-clstrs crn-clstrs, needs t | f
+        if
+            cr s" needs: " #2 pick .struct-list-prefix cr
+            dup list-get-length #4 <> abort" s/b 4 needs"
+
+            struct-list-deallocate
+        else
+            cr ." no needs? "
+        then
 
         struct-list-deallocate
         struct-list-deallocate
@@ -565,8 +539,7 @@
     action-test-new
     action-test-add-sample
     action-test-check-incompatible-pairs-for-changed-square
-    action-test-corners
-    action-test-corners2
+    action-test-corner-clusters
     action-test-calc-resolve-uncertainty-needs
     action-test-take-step-1
     action-test-take-step-2

@@ -907,6 +907,31 @@
     nip
 ;
 
+\ For states in a given list, try to find a square for the state,
+\ if found, total up the number of samples.
+: square-list-number-samples-in ( sta-lst1 sqr-lst0 -- num )
+    \ Check args.
+    assert( tos is-square-list? )
+    assert( nos is-state-list? )
+
+    \ Init counter
+    0                           \ sta-lst1 sqr-lst0 cnt
+
+    \ Foreach state in the state list ...
+    rot                         \ qr-lst0 cnt sta-lst1
+    foreach                     \ sqr-lst0 cnt sta-lnk sta-x
+        #3 pick                 \ sqr-lst0 cnt sta-lnk sta-x sqr-lst0
+        square-list-find        \ sqr-lst0 cnt sta-lnk, sqr t | f
+        if
+            square-get-num-samples  \ sqr-lst0 cnt sta-lnk num-s
+            rot +                   \ sqr-lst0 sta-lnk cnt
+            swap                    \ sqr-lst0 cnt sta-lnk
+        then
+    next-item
+                                \ sqr-lst0 cnt
+    nip
+;
+
 \ Remove squares matching a given list of states.
 \ Return the number of squares removed.
 : square-list-remove-matching-squares ( sta-lst1 sqr-lst0 -- num )
