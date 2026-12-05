@@ -293,7 +293,7 @@
 
 \ Return a TOS region-list minus the NOS region.
 : region-list-subtract-region ( reg1 reg-lst0 -- lst )
-    \ Check args.egion-list-state-in-region
+    \ Check args.
     assert( tos is-region-list? )
     assert( nos sb-region? )
 

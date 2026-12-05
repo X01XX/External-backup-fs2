@@ -526,7 +526,30 @@
         cr ." no clusters?" cr abort
     then
 
+    \ Add C->C, to confrm corner cluster, and update first square in group XX00.
+    s" s1100->s1100" sample-from-string-a   \ act smpl
+    over action-add-sample drop             \ act
+
+    dup .action
+
+    \ Test group XX00 first square state.
+    s" rXX00" region-from-string-a          \ act regx
+    dup                                     \ act regx regx
+    #2 pick action-get-groups               \ act regx regx grp-lst
+    group-list-find                         \ act regx, grp t | f
+    invert abort" group find failed?"
+
+    group-get-squares                       \ act regx sqr-lst
+    list-get-first-item                     \ act regx sqr-f
+    square-get-state                        \ act regx sqr-sta
+    s" s1100" state-from-string-a           \ act regx sqr-sta sta-tst
+    tuck                                    \ act regx sta-tst sqr-sta sta-tst
+    states-eq?                              \ act regx sta-tst bool
+    invert abort" C is not the first square state in group XX00?"
+
     \ Deallocate.
+    state-deallocate
+    region-deallocate
     action-deallocate
 
     \ Check for memory leaks.

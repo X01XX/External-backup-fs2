@@ -638,13 +638,15 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     true
 ;
 
-\ Get both group, and domain, instance ids.
-: group-get-inst-ids ( grp0 -- act-id dom-id )
+\ Print group domain and action.
+: .group-inst-ids ( grp0 -- )
     \ Check arg.
     assert( tos is-group? )
 
-    dup group-get-act-inst-id       \ grp0 act-id
-    swap group-get-dom-inst-id      \ act-id dom-id
+    dup group-get-dom-inst-id       \ act0 dom-id
+    ." Dom: " dec.
+    group-get-act-inst-id           \ act-id
+    ." Act: " dec.
 ;
 
 \ Return true if a given state is in a group's s-region.
@@ -770,21 +772,22 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     assert( nos is-state? )
     \ cr ." group-change-first-square: sta: " over .state space dup .group cr
 
-    \ Reset pnc.
-    false over _group-set-pnc
-
-    \ Set first square.
-    group-get-squares               \ sta1 sqr-lst
-
-    [ ' square-state-eq? ] literal  \ sta1 sqr-lst xt
-    rot                             \ sqr-lst xt sta1
-    #2 pick                         \ sqr-lst xt sta1 sqr-lst
-    list-remove-struct              \ sqr-lst, sqr t | f
+    [ ' square-state-eq? ] literal  \ sta1 grp0 xt
+    #2 pick                         \ sta1 grp0 xt sta1
+    #2 pick group-get-squares       \ sta1 grp0 xt sta1 sqr-lst
+    list-remove-struct              \ sta1 grp0, sqr t | f
     if
-        swap                         \ sqr sqr-lst
-        list-push-struct
+        cr over .group-inst-ids
+        over group-get-region .region
+        space ." changed first square to: "
+        dup .square cr
+        over group-get-squares      \ sta1 grp0 sqr sqr-lst
+        list-push-struct            \ sta1 grp0
+
+        \ Reset pnc.
+        false over _group-set-pnc
     else
-        cr ." group-change-first-square: square not removed, make confirm-cluster need?" cr
-        drop
+        cr ." group-change-first-square: square not changed?" cr
     then
+    2drop
 ;

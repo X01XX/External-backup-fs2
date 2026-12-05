@@ -531,6 +531,10 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
 \ Check current state for an actneed.
 \ If it matches, run the action, return true.
 : session-check-current-state-for-actneed ( actneed sess0 -- bool )
+    assert( tos is-session? )
+    assert( nos is-actneed? )
+    \ cr ." session-check-current-state-for-actneed: start: " .stack cr
+
     \ Look up domain instance.
     over actneed-get-dom-inst-id    \ actned1 sess0 dom-id
     over                            \ actned1 sess0 dom-id sess0
@@ -544,6 +548,7 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     ifnot
         2drop drop
         false
+        \ cr ." session-check-current-state-for-actneed: exit 1: " .stack cr
         exit
     then
 
@@ -557,6 +562,7 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     domain-take-sample              \ actned1 sess0
     2drop
     true
+    \ cr ." session-check-current-state-for-actneed: end: " .stack cr
 ;
 
 \ Return regioncorr list to avoid, may be empty.
@@ -1031,6 +1037,7 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     \ Check args.
     assert( tos is-session? )
     assert( nos is-sesneed? )
+    \ cr ." session-do-sesneed-type-1: start: " .stack cr
 
     over sesneed-get-actneed    \ sesned1 sess0 actnedx
 
@@ -1040,6 +1047,7 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     if
         2drop drop
         true
+        \ cr ." session-do-sesneed-type-1: exit 1: " .stack cr
         exit
     then
 
@@ -1059,6 +1067,7 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
         statecorr-deallocate                \ sesned1 sess0 actnedx stac-cur'
         statecorr-deallocate                \ sesned1 sess0 actnedx
         2drop drop
+        \ cr ." session-do-sesneed-type-1: exit 2: " .stack cr
         false
         exit
     then
@@ -1082,6 +1091,7 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     ifnot
         2drop drop
         true
+        \ cr ." session-do-sesneed-type-1: exit 3: " .stack cr
         exit
     then
 
@@ -1090,10 +1100,12 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     if
         drop
         true
+        \ cr ." session-do-sesneed-type-1: end 1: " .stack cr
         exit
     else
         cr ." Plan worked, but result bad?" cr abort
     then
+    \ cr ." session-do-sesneed-type-1: end 2: " .stack cr
 ;
 
 \ Try to satisfy a need.
@@ -1153,12 +1165,13 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
         #3 pick                             \ sess0 sesned-lst pik-lst sesnedx sess0
         session-satisfy-need                \ sess0 sesned-lst pik-lst result ( true = plan run )
         if
+    cr ." at 1: " .stack cr
             list-deallocate                 \ sess0 sesned-lst
             2drop
             exit
         then
     repeat
-
+cr ." at 2: " .stack cr
     list-deallocate                         \ sess0 sesned-lst
     2drop
 ;

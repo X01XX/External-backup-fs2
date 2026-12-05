@@ -746,6 +746,7 @@ action-groups-disp                      cell+   constant action-function-disp   
     \ Check args.
     assert( tos is-action? )
     assert( nos is-region? )
+    \ cr ." action-region-covered-by-defining-regions?: " over .region cr
 
     action-get-defining-regions         \ reg1 def-regs
     dup list-is-empty?
@@ -774,7 +775,7 @@ action-groups-disp                      cell+   constant action-function-disp   
     \ Check args.
     assert( tos is-action? )
     assert( nos is-region? )
-    \ cr ." action-possible-region-can-be-group? start" cr
+    \ cr ." action-possible-region-can-be-group? start: " over .region cr
 
     \ Check if reg1 is in the defining regions list.
     [ ' regions-eq? ] literal       \ reg1 act0 xt
@@ -784,11 +785,13 @@ action-groups-disp                      cell+   constant action-function-disp   
     if
         2drop
         true
+        \ cr ." action-possible-region-can-be-group? exit 1 " cr
         exit
     then
 
     action-region-covered-by-defining-regions?  \ bool
     invert
+    \ cr ." action-possible-region-can-be-group? end: " dup .bool cr
 ;
 
 \ Return true if a region can be used as a group.
@@ -871,7 +874,7 @@ action-groups-disp                      cell+   constant action-function-disp   
         group-get-region                \ act0 del-grps grp-lnk regx
         #3 pick                         \ act0 del-grps grp-lnk regx act0
         action-region-can-be-group?     \ act0 del-grps grp-lnk bool
-        if
+        ifnot
             dup link-get-data           \ act0 del-grps grp-lnk grpx
             #2 pick                     \ act0 del-grps grp-lnk grpx del-grps
             list-push-struct            \ act0 del-grps grp-lnk
@@ -904,6 +907,50 @@ action-groups-disp                      cell+   constant action-function-disp   
     \ cr ." _action-delete-orphaned-groups: end: " .stack cr
 ;
 
+\ To save memory, scan corners in the corner clusters, insure groups
+\ based on a defining region, start with the square/state of a corner anchor.
+: action-update-groups-from-corner-clusters ( act0 -- )
+    \ Check arg.
+    assert( tos is-action? )
+    \ cr ." : action-update-groups-from-corner-clusters: start: " .stack cr
+
+    dup action-get-corner-clusters              \ act0 crnc-lst
+
+    dup list-is-empty?
+    if
+        2drop
+        \ cr ." : action-update-groups-from-corner-clusters: exit 1: "
+        exit
+    then
+
+    over action-get-groups                      \ act0 crnc-lst grp-lst
+    foreach                                     \ act0 crnc-lst grp-lnk grpx
+        group-get-region                        \ act0 crnc-lst grp-lnk g-reg
+        #2 pick                                 \ act0 crnc-lst grp-lnk g-reg crnc-lst
+        corner-cluster-list-anchors-in-region   \ act0 crnc-lst grp-lnk, sta-lst' t | f
+        if
+            over link-get-data                  \ act0 crnc-lst grp-lnk sta-lst' grpx
+            group-get-squares                   \ act0 crnc-lst grp-lnk sta-lst' sqr-lst
+            list-get-first-item                 \ act0 crnc-lst grp-lnk sta-lst' sqr
+            square-get-state                    \ act0 crnc-lst grp-lnk sta-lst' sta
+            over state-list-state-in?           \ act0 crnc-lst grp-lnk sta-lst' bool
+            if
+                state-list-deallocate           \ act0 crnc-lst grp-lnk
+            else
+                \ Change the first square in the group's square list.
+                dup list-get-first-item         \ act0 crnc-lst grp-lnk sta-lst' sta
+                #2 pick link-get-data           \ act0 crnc-lst grp-lnk sta-lst' sta grpx
+                group-change-first-square       \ act0 crnc-lst grp-lnk sta-lst'
+                state-list-deallocate           \ act0 crnc-lst grp-lnk
+            then
+        then
+    next-item
+                                                \ act0 crnc-lst
+    2drop
+
+    \ cr ." : action-update-groups-from-corner-clusters: end: " .stack cr
+;
+
 \ Check square with groups, possibly invalidating and removing some.
 : action-update-groups-with-new-square ( sqr1 act0 -- )
     \ Check args.group-new failed
@@ -912,52 +959,56 @@ action-groups-disp                      cell+   constant action-function-disp   
     \ cr ." action-update-groups-with-new-square: start" cr
 
     \ Init list for groups to be deleted.
-    list-new -rot                       \ d-lst' sqr1 act0
+    list-new                            \ sqr1 act0 d-lst'
 
-    dup action-get-groups               \ d-lst' sqr1 act0 grp-lst
+    over action-get-groups              \ sqr1 act0 d-lst' grp-lst
 
-    foreach                             \ d-lst' sqr1 act0 grp-lnk grpx
+    foreach                             \ sqr1 act0 d-lst' grp-lnk grpx
         \ Check if square is in group.
-        #3 pick square-get-state        \ d-lst' sqr1 act0 grp-lnk grpx sta1
-        swap group-get-region           \ d-lst' sqr1 act0 grp-lnk sta1 g-reg
-        region-superset-of-state?       \ d-lst' sqr1 act0 grp-lnk bool
+        #4 pick square-get-state        \ sqr1 act0 d-lst' grp-lnk grpx sta1
+        swap group-get-region           \ sqr1 act0 d-lst' grp-lnk sta1 g-reg
+        region-superset-of-state?       \ sqr1 act0 d-lst' grp-lnk bool
         if
             \ Add square to group.
-            dup link-get-data           \ d-lst' sqr1 act0 grp-lnk grpx
-            #3 pick                     \ d-lst' sqr1 act0 grp-lnk grpx sqr1
-            swap                        \ d-lst' sqr1 act0 grp-lnk sqr1 grp
-            group-add-new-square        \ d-lst' sqr1 act0 grp-lnk bool
+            dup link-get-data           \ sqr1 act0 d-lst' grp-lnk grpx
+            #4 pick                     \ sqr1 act0 d-lst' grp-lnk grpx sqr1
+            swap                        \ sqr1 act0 d-lst' grp-lnk sqr1 grp
+            group-add-new-square        \ sqr1 act0 d-lst' grp-lnk bool
             ifnot
-                dup link-get-data       \ d-lst' sqr1 act0 grp-lnk grpgroup-new failed
-                #4 pick                 \ d-lst' sqr1 act0 grp-lnk grp d-lst'
-                list-push-struct        \ d-lst' sqr1 act0 grp-lnk
+                \ Ad square invalidated the group.
+                dup link-get-data       \ sqr1 act0 d-lst' grp-lnk grpx
+                #2 pick                 \ sqr1 act0 d-lst' grp-lnk grpx d-lst'
+                list-push-struct        \ sqr1 act0 d-lst' grp-lnk
             then
         then
     next-item
-                                        \ d-lst' sqr1 act0
-    #2 pick list-is-empty?              \ d-lst' sqr1 act0 bool
+                                        \ sqr1 act0 d-lst'
+    dup list-is-empty?                  \ sqr1 act0 d-lst' bool
     if
-        2drop
-        list-deallocate
-        exit
+        list-deallocate                 \ sqr1 act0
+    else
+        cr over .action-inst-ids ." Deleting groups: " dup .group-list-regions cr
+
+        \ Delete groups that were invalidated.
+        over action-get-groups          \ sqr1 act0 d-lst' grp-lst
+        over                            \ sqr1 act0 d-lst' grp-lst d-lst'
+
+        foreach                         \ sqr1 act0 d-lst' grp-lst d-lnk grpx
+            [ ' = ] literal swap        \ sqr1 act0 d-lst' grp-lst d-lnk xt grpx
+            #3 pick                     \ sqr1 act0 d-lst' grp-lst d-lnk xt grpx grp-lst
+            list-remove-struct          \ sqr1 act0 d-lst' grp-lst d-lnk, grpx t | f
+            invert abort" group not found?"
+            drop
+        next-item
+                                        \ sqr1 act0 d-lst' grp-lst
+        drop                            \ sqr1 act0 d-lst'
+        group-list-deallocate           \ sqr1 act0  Invalidated groups deallocated here.
     then
 
-    cr dup .action-inst-ids ." Deleting groups: " #2 pick .group-list-regions cr
+    \ Check for new square in corner clusters.
+    action-update-groups-from-corner-clusters   \ sqr1
+    drop
 
-    \ Delete groups that were invalidated.
-    nip action-get-groups               \ d-lst' grp-lst
-    over                                \ d-lst' grp-lst d-lst'
-
-    foreach                             \ d-lst' grp-lst d-lnk grpx
-        [ ' = ] literal swap            \ d-lst' grp-lst d-lnk xt grpx
-        #3 pick                         \ d-lst' grp-lst d-lnk xt grpx grp-lst
-        list-remove-struct              \ d-lst' grp-lst d-lnk, grpx t | f
-        invert abort" group not found?"
-        drop
-    next-item
-                                        \ d-lst' grp-lst
-    drop                                \ d-lst'
-    group-list-deallocate               \ Groups deallocated here.
     \ cr ." action-update-groups-with-new-square: end: " .stack cr
 ;
 
@@ -1019,18 +1070,18 @@ action-groups-disp                      cell+   constant action-function-disp   
     \ cr ." action-update-groups-with-changed-square: start" cr
 
     \ Init delete list.
-    list-new -rot                       \ d-lst' sqr1 act0
-    dup action-get-groups               \ d-lst' sqr1 act0 grp-lst
-    foreach                             \ d-lst' sqr1 act0 grp-lnk grpx
-        #3 pick swap                    \ d-lst' sqr1 act0 grp-lnk sqr1 grpx
-        group-check-changed-square      \ d-lst' sqr1 act0 grp-lnk bool
+    list-new -rot                       \ sqr1 act0 d-lst'
+    dup action-get-groups               \ sqr1 act0 d-lst' grp-lst
+    foreach                             \ sqr1 act0 d-lst' grp-lnk grpx
+        #3 pick swap                    \ sqr1 act0 d-lst' grp-lnk sqr1 grpx
+        group-check-changed-square      \ sqr1 act0 d-lst' grp-lnk bool
         ifnot
-            dup link-get-data           \ d-lst' sqr1 act0 grp-lnk grpx
-            #4 pick                     \ d-lst' sqr1 act0 grp-lnk grpx d-lst'
-            list-push-struct            \ d-lst' sqr1 act0 grp-lnk
+            dup link-get-data           \ sqr1 act0 d-lst' grp-lnk grpx
+            #4 pick                     \ sqr1 act0 d-lst' grp-lnk grpx d-lst'
+            list-push-struct            \ sqr1 act0 d-lst' grp-lnk
         then
     next-item
-                                        \ d-lst' sqr1 act0
+                                        \ sqr1 act0 d-lst'
 
     #2 pick list-is-empty?
     if
@@ -1042,19 +1093,19 @@ action-groups-disp                      cell+   constant action-function-disp   
     cr dup .action-inst-ids ." Deleting groups: " #2 pick .group-list-regions cr
 
     \ Delete groups that were invalidated.
-    nip dup action-get-groups           \ d-lst' act0 grp-lst
-    #2 pick                             \ d-lst' act0 grp-lst d-lst'
+    nip dup action-get-groups           \ sqr1 act0 d-lst' grp-lst
+    #2 pick                             \ sqr1 act0 d-lst' grp-lst d-lst'
 
-    foreach                             \ d-lst' act0 grp-lst d-lnk grpx
+    foreach                             \ sqr1 act0 d-lst' grp-lst d-lnk grpx
         \ cr ." Deleting group: " dup group-get-region .region cr
-        [ ' = ] literal swap            \ d-lst' act0 grp-lst d-lnk xt grpx
-        #3 pick                         \ d-lst' act0 grp-lst d-lnk xt grpx grp-lst
-        list-remove-struct              \ d-lst' act0 grp-lst d-lnk, grpx t | f
+        [ ' = ] literal swap            \ sqr1 act0 d-lst' grp-lst d-lnk xt grpx
+        #3 pick                         \ sqr1 act0 d-lst' grp-lst d-lnk xt grpx grp-lst
+        list-remove-struct              \ sqr1 act0 d-lst' grp-lst d-lnk, grpx t | f
         invert abort" group not found?"
 
         drop
     next-item
-                                        \ d-lst' act0 grp-lst
+                                        \ sqr1 act0 d-lst' grp-lst
     2drop                               \ d-lst'
     group-list-deallocate               \ Groups deallocated here.
 ;
@@ -1213,76 +1264,6 @@ action-groups-disp                      cell+   constant action-function-disp   
 
 \ For use with list function, having xt signature is ( item link-data -- flag )
 : corner-test-rate ( val corner -- bool ) corner-get-rate = ;
-
-\ To save memory, scan corners in the corner clusters, insure groups
-\ based on a defining region, start with the square/state of a corner anchor.
-: action-update-groups-from-corner-clusters ( act0 -- )
-    \ Check arg.
-    assert( tos is-action? )
-    \ cr ." : action-update-groups-from-corner-clusters: start: " .stack cr
-
-    dup action-get-groups           \ act0 grp-lst
-    over action-get-corner-clusters \ act0 grp-lst crnc-lst
-
-    dup list-is-empty?
-    if
-        2drop
-        drop
-        \ cr ." : action-update-groups-from-corner-clusters: exit 1: "
-        exit
-    then
-
-    foreach                         \ act0 grp-lst crnc-lnk crn-lst
-        foreach                     \ act0 grp-lst crnc-lnk crn-lnk crn
-            \ #4 pick                 \ act0 grp-lst crnc-lnk crn-lnk crn act0
-            \ .action-inst-ids      \ act0 grp-lst crnc-lnk crn-lnk crn
-
-            \ cr ." corner: " dup .corner
-            dup corner-get-region   \ act0 grp-lst crnc-lnk crn-lnk crn reg
-            \ space ." region: " dup .region
-
-            #4 pick                 \ act0 grp-lst crnc-lnk crn-lnk crn reg grp-lst
-            group-list-find         \ act0 grp-lst crnc-lnk crn-lnk crn, grp t | f
-            if
-                \ space ." group: " dup .group
-
-                dup                 \ act0 grp-lst crnc-lnk crn-lnk crn grp grp
-                group-get-squares   \ act0 grp-lst crnc-lnk crn-lnk crn grp sqr-lst
-                list-get-first-item \ act0 grp-lst crnc-lnk crn-lnk crn grp sqr
-                square-get-state    \ act0 grp-lst crnc-lnk crn-lnk crn grp sta
-                \ space ." starts with: " dup .state
-
-                #2 pick                 \ act0 grp-lst crnc-lnk crn-lnk crn grp sta crn
-                corner-get-anchor-state \ act0 grp-lst crnc-lnk crn-lnk crn grp sta csta
-                \ space ." anchor: " dup .state
-
-                2dup states-eq?         \ act0 grp-lst crnc-lnk crn-lnk crn grp sta csta bool
-                if
-                    \ space ." = "
-                    2drop 2drop
-                else
-                    \ space ." <>"
-                    cr #7 pick .action-inst-ids space ." Change first square of group " #2 pick .group
-                    space ." from " over .state space ." to " dup .state cr
-
-                    nip                         \ act0 grp-lst crnc-lnk crn-lnk crn grp csta
-                    swap                        \ act0 grp-lst crnc-lnk crn-lnk crn csta grp
-                    group-change-first-square   \ act0 grp-lst crnc-lnk crn-lnk crn
-                    drop
-                then
-            else
-                drop                            \ act0 grp-lst crnc-lnk crn-lnk
-            then
-            \ cr
-        next-item
-    next-item
-                                    \ act0 grp-lst
-    drop                            \ act0
-
-    drop
-
-    \ cr ." : action-update-groups-from-corner-clusters: end: " .stack cr
-;
 
 \ Return a list of defining parts, per defining region.
 : action-defining-region-parts-per-region ( act0 -- defregdefparts-lst t | f )
@@ -1735,7 +1716,7 @@ action-groups-disp                      cell+   constant action-function-disp   
 : action-recalc-nadj-pair-regions ( act0 -- )
     \ Check args.
     assert( tos is-action? )
-    cr ." action-recalc-nadj-pair-regions: start: " cr
+    \ cr ." action-recalc-nadj-pair-regions: start: " cr
 
     \ Init result list.
     list-new                                \ act0 nadj-new
@@ -1764,7 +1745,7 @@ action-groups-disp                      cell+   constant action-function-disp   
 
     _action-update-nadj-regions             \
 
-    cr ." action-recalc-nadj-pair-regions: end: " cr
+    \ cr ." action-recalc-nadj-pair-regions: end: " cr
 ;
 
 \ Remove any nadj pairs that are no longer within an adj region.
@@ -1898,6 +1879,21 @@ action-groups-disp                      cell+   constant action-function-disp   
     \ cr ." action-check-square-for-new-adj-pairs2: end:   " .stack cr
 ;
 
+\ Processes to run after a change occured in the incompatible pairs,
+\ which will have changed the adjacent pair regions, and/or
+\ the non-adjacent pair regions.
+: action-incompatible-pairs-changed ( act0 -- )
+    \ Check args.
+    assert( tos is-action? )
+    \ cr ." action-incompatible-pairs-changed: start: " cr
+
+    dup action-recalc-possible-regions                  \ act0
+    dup _action-delete-orphaned-groups                  \ act0
+    dup action-add-possible-groups                      \ act0
+    action-update-groups-from-corner-clusters           \ act0
+    \ cr ." action-incompatible-pairs-changed: end: " cr
+;
+
 \ Check for, adjacent, dissimilar, pairs, of a given square,
 \ where the pair is in an adj-pair derived region.
 \ If any found, recalculate a few things.
@@ -1946,6 +1942,8 @@ action-groups-disp                      cell+   constant action-function-disp   
     if
         dup action-recalc-nadj-pair-regions     \ sqr1 act0
     then
+
+   \  action-incompatible-pairs-changed           \ sqr1
 
     \ Return.
     2drop
@@ -2137,19 +2135,6 @@ action-groups-disp                      cell+   constant action-function-disp   
     nip nip
 ;
 
-\ Processes to run after a change occured in the incompatible pairs,
-\ which will have changed the adjacent pair regions, and/or
-\ the non-adjacent pair regions.
-: action-incompatible-pairs-changed ( act0 -- )
-    \ Check args.
-    assert( tos is-action? )
-
-    dup action-recalc-possible-regions                  \ act0
-    dup _action-delete-orphaned-groups                  \ act0
-    dup action-add-possible-groups                      \ act0
-    action-update-groups-from-corner-clusters           \ act0
-;
-
 \ Check incompatible pairs with a new, or updated, square.
 : action-check-incompatible-pairs-changed-square ( sqr1 act0 -- )
     \ Check args.
@@ -2323,7 +2308,7 @@ action-groups-disp                      cell+   constant action-function-disp   
 \ Take a sample for an action.
 \ The passed state s/b the domain current state.
 : action-take-sample ( sta1 act0 -- )
-    \ cr ." action-get-sample: start" cr
+    \ cr ." action-take-sample: start" cr
     \ Check args.
     assert( tos is-action? )
     assert( nos is-state? )

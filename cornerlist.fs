@@ -362,3 +362,54 @@
     true
 ;
 
+\ Check TOS for corner cluster list.
+: is-corner-cluster-list? ( tos -- bool )
+    \ cr ." is-corner-cluster-list?: start: " .stack cr
+
+    tos is-list?        \ tos bool
+    ifnot
+        drop
+        false
+        exit
+    then
+
+    dup list-is-empty?  \ tos bool
+    if
+        drop
+        true
+        exit
+    then
+
+    list-get-links      \ link
+    link-get-data       \ data
+    is-corner-list?     \ bool
+;
+
+\ Return a list of anchors in a corner cluster list that are in a region.
+: corner-cluster-list-anchors-in-region ( reg0 crn-clntr-lst0 -- sta-lst t | f )
+    \ Check args.
+    assert( tos is-corner-cluster-list? )
+    assert( nos is-region? )
+
+    \ Init return list.
+    list-new -rot                           \ ret-lst reg0 crn-clntr-lst0
+
+    foreach                                 \ ret-lst reg0 crn-clntr-lnk crn-clstr-x
+        foreach                             \ ret-lst reg0 crn-clntr-lnk crn-clstr-x-lnk crn-x
+            corner-get-anchor-state         \ ret-lst reg0 crn-clntr-lnk crn-clstr-x-lnk sta-x
+            #3 pick                         \ ret-lst reg0 crn-clntr-lnk crn-clstr-x-lnk sta-x reg0
+            region-superset-of-state?       \ ret-lst reg0 crn-clntr-lnk crn-clstr-x-lnk bool
+            if
+                dup link-get-data           \ ret-lst reg0 crn-clntr-lnk crn-clstr-x-lnk crn-x
+                corner-get-anchor-state     \ ret-lst reg0 crn-clntr-lnk crn-clstr-x-lnk sta-x
+                #4 pick                     \ ret-lst reg0 crn-clntr-lnk crn-clstr-x-lnk sta-x ret-lst
+                list-push-struct            \ ret-lst reg0 crn-clntr-lnk crn-clstr-x-lnk
+            then
+        next-item
+                                            \ ret-lst reg0 crn-clntr-lnk
+    next-item
+                                            \ ret-lst reg0
+    drop
+    check-list-return
+;
+

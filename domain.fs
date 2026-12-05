@@ -380,12 +380,6 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
     #2 pick                         \ act1 dom0 | smpl sta dom
     domain-update-current-state     \ act1 dom0 | smpl
 
-\    cr
-\    over domain-get-inst-id cr ." Dom: " #3 dec.r   \ act1 dom0 | smpl
-\    space #2 pick action-get-inst-id ." Act: " #3 dec.r   \ smpl
-\    space dup .sample
-\    cr
-
     sample-deallocate               \ act1 dom0
     2drop                           \
 ;
