@@ -1165,7 +1165,6 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
         #3 pick                             \ sess0 sesned-lst pik-lst sesnedx sess0
         session-satisfy-need                \ sess0 sesned-lst pik-lst result ( true = plan run )
         if
-    cr ." at 1: " .stack cr
             list-deallocate                 \ sess0 sesned-lst
             2drop
             exit

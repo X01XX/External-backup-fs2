@@ -1,41 +1,41 @@
 \ Implement an Action struct and functions.
 
 #29717 constant action-struct-id
-   #13 constant action-struct-number-cells
+   #12 constant action-struct-number-cells
 
 \ Struct fields
-0                                               constant action-header-disp                         \ 16 bits, [0] Struct id, [1] Use count [2] Number bits ( 8 bits )
-                                                                                                    \ Action instance ID ( 8 bits ) [3] Domain instance ID.
-action-header-disp                      cell+   constant action-max-region-disp                     \ Maximum region.
+0                                       constant action-header-disp             \ 16 bits, [0] Struct id, [1] Use count [2] Number bits ( 8 bits )
+                                                                                \ Action instance ID ( 8 bits ) [3] Domain instance ID.
 
-action-max-region-disp                  cell+   constant action-squares-disp                        \ A square list.
+action-header-disp              cell+   constant action-max-region-disp         \ Maximum region.
 
-action-squares-disp                     cell+   constant action-adj-pairs-disp                      \ A region list.
-                                                                                                    \ Adjacent, incompatible, states, define the regions.
-action-adj-pairs-disp                   cell+   constant action-adj-regions-disp                    \ A region list.
-                                                                                                    \ By calculating ~A + ~B from adj pairs.
+action-max-region-disp          cell+   constant action-squares-disp            \ A square list.
 
-action-adj-regions-disp                 cell+   constant action-nadj-pairs-disp                     \ A region list.
-                                                                                                    \ Not Adjacent, Incompatible, states, define the regions.
-                                                                                                    \ Both states of a region are within at least one region
-                                                                                                    \ in action-ai-regions.
-action-nadj-pairs-disp                  cell+   constant action-nadj-regions-disp                   \ A region list.
-                                                                                                    \ By calculating ~A + ~B from nadj pairs.
+action-squares-disp             cell+   constant action-adj-pairs-disp          \ A region list.
+                                                                                \ Adjacent, incompatible, states, define the regions.
 
-action-nadj-regions-disp                cell+   constant action-possible-regions-disp               \ A region list.
-                                                                                                    \ By intersecting action-ai-regions and action-nai-regions
+action-adj-pairs-disp           cell+   constant action-adj-regions-disp        \ A region list.
+                                                                                \ By calculating ~A + ~B from adj pairs.
 
-action-possible-regions-disp            cell+   constant action-states-in-one-region-disp           \ A state list of square states in only one possible region,
-                                                                                                    \ possible anchors.
+action-adj-regions-disp         cell+   constant action-nadj-pairs-disp         \ A region list.
+                                                                                \ Not Adjacent, Incompatible, states, define the regions.
+                                                                                \ Both states of a region are within at least one region
+                                                                                \ in action-ai-regions.
 
-action-states-in-one-region-disp        cell+   constant action-defining-regions-disp               \ A list of possible regions that are defining regions.
-                                                                                                    \ Developed from action-states-in-one-region,
-                                                                                                    \ instead of doing a lot of region subtractions.
+action-nadj-pairs-disp          cell+   constant action-nadj-regions-disp       \ A region list.
+                                                                                \ By calculating ~A + ~B from nadj pairs.
 
-action-defining-regions-disp            cell+   constant action-corner-clusters-disp                \ A list of corner clusters, a list of lists of corners.
-action-corner-clusters-disp             cell+   constant action-groups-disp                         \ A group list.
+action-nadj-regions-disp        cell+   constant action-possible-regions-disp   \ A region list.
+                                                                                \ By intersecting action-ai-regions and action-nai-regions
 
-action-groups-disp                      cell+   constant action-function-disp                       \ A function to run to get a sample for a state.
+action-possible-regions-disp    cell+   constant action-defining-regions-disp   \ A list of possible regions that are defining regions.
+                                                                                \ Developed from square states that are only in one region,
+                                                                                \ instead of doing a lot of region subtractions.
+
+action-defining-regions-disp    cell+   constant action-corner-clusters-disp    \ A list of corner clusters, a list of lists of corners.
+action-corner-clusters-disp     cell+   constant action-groups-disp             \ A group list.
+
+action-groups-disp              cell+   constant action-function-disp           \ A function to run to get a sample for a state.
 
 
 0 value action-mma \ Storage for action mma instance.
@@ -226,25 +226,6 @@ action-groups-disp                      cell+   constant action-function-disp   
     !struct                         \ Set the field.
 ;
 
-\ Return the states-in-one-region list from an action instance.
-: action-get-states-in-one-region ( act0 -- sta-lst )
-    \ Check arg.
-    assert( tos is-action? )
-
-    action-states-in-one-region-disp +  \ Add offset.
-    @                                   \ Fetch the field.
-;
-
-\ Set the states-in-one-region list of an action instance, use only in this file.
-: _action-set-states-in-one-region ( sta-lst1 act0 -- )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-state-list? )
-
-    action-states-in-one-region-disp +  \ Add offset.
-    !struct                             \ Set the field.
-;
-
 \ Return the defining-regions list from an action instance.
 : action-get-defining-regions ( act0 -- reg-lst )
     \ Check arg.
@@ -400,18 +381,6 @@ action-groups-disp                      cell+   constant action-function-disp   
     then
 ;
 
-\ Update the adjacent, incompatible, pairs list of an action instance.
-: _action-update-adj-pairs ( reg-lst1 act0 -- )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-region-list? )
-
-    dup action-get-adj-pairs            \ reg-lst1 act0 pairs
-    -rot                                \ pairs reg-lst1 act0
-    _action-set-adj-pairs               \ pairs
-    region-list-deallocate
-;
-
 \ Update the defining-regions list of an action instance, use only in this file.
 : _action-update-defining-regions ( reg-lst1 act0 -- )
     \ Check args.
@@ -422,18 +391,6 @@ action-groups-disp                      cell+   constant action-function-disp   
     -rot                                \ pos-regs reg-lst1 act0
     _action-set-defining-regions        \ pos-regs
     region-list-deallocate
-;
-
-\ Update the states-in-one-region list of an action instance, use only in this file.
-: _action-update-states-in-one-region ( sta-lst1 act0 -- )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-state-list? )
-
-    dup action-get-states-in-one-region \ reg-lst1 act0 pos-regs
-    -rot                                \ pos-regs reg-lst1 act0
-    _action-set-states-in-one-region    \ pos-regs
-    state-list-deallocate
 ;
 
 \ End update functions.
@@ -498,37 +455,7 @@ action-groups-disp                      cell+   constant action-function-disp   
     list-new over _action-set-adj-pairs
     list-new over _action-set-nadj-pairs
     list-new over _action-set-groups
-    list-new over _action-set-states-in-one-region
     list-new over _action-set-corner-clusters
-;
-
-: action-square-states-in-one-region ( act0 -- sta-lst )
-    \ Check arg.
-    assert( tos is-action? )
-    \ cr ." action-square-states-in-one-region: start" cr
-
-    \ Init return list.
-    list-new                    \ act0 ret-lst
-
-    \ Prep for loop.
-    over action-get-possible-regions    \ act0 ret-lst pos-lst
-    #2 pick action-get-squares          \ act0 ret-lst pos-lst sqr-lst
-
-    foreach                             \ act0 ret-lst pos-lst sqr-lnk sqrx
-        square-get-state                \ act0 ret-lst pos-lst sqr-lnk sta
-        #2 pick                         \ act0 ret-lst pos-lst sqr-lnk sta pos-lst
-        region-list-num-state-in        \ act0 ret-lst pos-lst sqr-lnk u
-        1 =                             \ act0 ret-lst pos-lst sqr-lnk bool
-        if
-            dup link-get-data           \ act0 ret-lst pos-lst sqr-lnk sqrx
-            square-get-state            \ act0 ret-lst pos-lst sqr-lnk stax
-            #3 pick                     \ act0 ret-lst pos-lst sqr-lnk stax ret-lst
-            list-push-struct            \ act0 ret-lst pos-lst sqr-lnk
-        then
-    next-item
-                                \ act0 ret-lst pos-lst
-    drop nip                    \ ret-lst
-    \ cr ." action-square-states-in-one-region: end" cr
 ;
 
 \ Print parent domain id.
@@ -592,15 +519,6 @@ action-groups-disp                      cell+   constant action-function-disp   
     cr cr
     #4 spaces ." Possible regions:     " dup action-get-possible-regions .region-list
     cr cr
-    #4 spaces ." Sqrs in one poss reg: " dup action-get-states-in-one-region
-    dup list-is-empty?
-    if
-        drop
-        ." None"
-    else
-        .state-list
-    then
-    cr cr
     #4 spaces ." Defining regions:     " dup action-get-defining-regions
     dup list-is-empty?
     if
@@ -619,7 +537,6 @@ action-groups-disp                      cell+   constant action-function-disp   
             drop
         next-item
     then
-    cr
     s"     Groups:               " #2 pick action-get-groups .struct-list-prefix
     drop
     cr
@@ -645,7 +562,6 @@ action-groups-disp                      cell+   constant action-function-disp   
         dup action-get-nadj-regions region-list-deallocate
         dup action-get-possible-regions region-list-deallocate
         dup action-get-groups group-list-deallocate
-        dup action-get-states-in-one-region state-list-deallocate
         dup action-get-defining-regions region-list-deallocate
         dup action-get-corner-clusters corner-lol-deallocate
 
@@ -680,29 +596,31 @@ action-groups-disp                      cell+   constant action-function-disp   
     over action-get-possible-regions        \ act0 rslt-lst pos-lst
 
     \ Get states in one region.
-    #2 pick action-get-states-in-one-region \ act0 rslt-lst pos-lst sta-lst
+    #2 pick action-get-squares              \ act0 rslt-lst pos-lst sqr-lst
 
-    foreach                                 \ act0 rslt-lst pos-lst sta-lnk stax
+    foreach                                 \ act0 rslt-lst pos-lst sqr-lnk sqrx
+        square-get-state                    \ act0 rslt-lst pos-lst sqr-lnk stax
         \ Get region state is in.
-        #2 pick                             \ act0 rslt-lst pos-lst sta-lnk stax pos-lst
-        region-list-state-in                \ act0 rslt-lst pos-lst sta-lnk regs-in'
+        #2 pick                             \ act0 rslt-lst pos-lst sqr-lnk stax pos-lst
+        region-list-state-in                \ act0 rslt-lst pos-lst sqr-lnk regs-in'
 
         \ Check result.
-        dup list-get-length                 \ act0 rslt-lst pos-lst sta-lnk regs-in' len
-        1 <> abort" state not in exactly one region?"
-
-        \ Check if its already in the list.
-        [ ' = ] literal                     \ act0 rslt-lst pos-lst sta-lnk regs-in' xt
-        over list-get-first-item            \ act0 rslt-lst pos-lst sta-lnk regs-in' xt regx
-        #5 pick                             \ act0 rslt-lst pos-lst sta-lnk regs-in' xt regx rslt-lst
-        list-member?                        \ act0 rslt-lst pos-lst sta-lnk regs-in' bool
-        ifnot
-            \ Add to result list.
-            dup list-get-first-item         \ act0 rslt-lst pos-lst sta-lnk regs-in' regx
-            #4 pick                         \ act0 rslt-lst pos-lst sta-lnk regs-in' regx rslt-lst
-            list-push-struct                \ act0 rslt-lst pos-lst sta-lnk regs-in'
+        dup list-get-length                 \ act0 rslt-lst pos-lst sqr-lnk regs-in' len
+        1 =                                 \ act0 rslt-lst pos-lst sqr-lnk regs-in' bool
+        if
+            \ Check if its already in the list.
+            [ ' = ] literal                     \ act0 rslt-lst pos-lst sqr-lnk regs-in' xt
+            over list-get-first-item            \ act0 rslt-lst pos-lst sqr-lnk regs-in' xt regx
+            #5 pick                             \ act0 rslt-lst pos-lst sqr-lnk regs-in' xt regx rslt-lst
+            list-member?                        \ act0 rslt-lst pos-lst sqr-lnk regs-in' bool
+            ifnot
+                \ Add to result list.
+                dup list-get-first-item         \ act0 rslt-lst pos-lst sqr-lnk regs-in' regx
+                #4 pick                         \ act0 rslt-lst pos-lst sqr-lnk regs-in' regx rslt-lst
+                list-push-struct                \ act0 rslt-lst pos-lst sqr-lnk regs-in'
+            then
         then
-        region-list-deallocate              \ act0 rslt-lst pos-lst sta-lnk
+        region-list-deallocate              \ act0 rslt-lst pos-lst sqr-lnk
     next-item
                                             \ act0 rslt-lst pos-lst
     drop nip
@@ -814,47 +732,6 @@ action-groups-disp                      cell+   constant action-function-disp   
     then
 
     action-possible-region-can-be-group?     \ bool
-;
-
-\ Return true if a region is in the defining regions list.
-: action-region-in-defining-regions-list? ( reg1 act0 -- bool )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-region? )
-
-    action-get-defining-regions         \ reg1 def-regs
-
-    [ ' regions-eq? ] literal -rot      \ xt reg1 def-regs
-
-    list-member?
-;
-
-\ Return true if a region is in the possible regions list.
-: action-region-in-possible-regions-list? ( reg1 act0 -- bool )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-region? )
-
-    action-get-possible-regions         \ reg1 pos-regs
-
-    [ ' regions-eq? ] literal -rot      \ xt reg1 pos-regs
-
-    list-member?
-;
-
-\ Return true if a region is in the group list.
-: action-region-in-group-list? ( reg1 act0 -- bool )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-region? )
-
-    action-find-group       \ grp t | f
-    if
-        drop
-        true
-    else
-        false
-    then
 ;
 
 \ Scan the group list to delete groups that have a region
@@ -1523,8 +1400,7 @@ action-groups-disp                      cell+   constant action-function-disp   
     \ cr ." action-calc-minimum-corner-clusters: end" cr
 ;
 
-\ Calc corners, from action-defining-regions and
-\ action-states-in-one-region.
+\ Calc corners, from action-defining-regions.
 \
 \ Sets action-corners and action-corner-clusters.
 \
@@ -1555,11 +1431,6 @@ action-groups-disp                      cell+   constant action-function-disp   
     \ cr ." _action-evaluate-possible-regions: start"
     \ Check arg.
     assert( tos is-action? )
-
-    \ Update action-states-in-one-region.
-    dup action-square-states-in-one-region              \ act0 sta-lst'
-
-    over _action-update-states-in-one-region            \ act0
 
     \ Update defining regions.
     dup action-defining-regions                         \ act0 reg-lst
@@ -1677,39 +1548,50 @@ action-groups-disp                      cell+   constant action-function-disp   
     cr over .action-inst-ids space ." new possible regions: " dup .region-list cr
     over _action-update-possible-regions    \ act0
 
-    dup action-square-states-in-one-region  \ act0 sta-lst'
-    over                                    \ act0 sta-lst' act0
-
-    _action-update-states-in-one-region     \ act0
     _action-evaluate-possible-regions
 
     \ cr ." action-recalc-possible-regions: end: " .stack cr
 ;
 
-\ Recalc possible regions, from adjacent, incmpatible pairs.
-: action-recalc-adj-pair-regions ( act0 -- )
-    list-new                                \ act0 adj-new
-    over action-get-num-bits                \ act0 adj-new nb
-    region-max-x                            \ act0 adj-new reg-max
-    over list-push-struct                   \ act0 adj-new
+\ Return ~a + ~b regions from a pair list.
+: action-calc-possible-regions-from-dis-pairs ( pr-lst1 act0 -- reg-lst )
+    list-new                                \ pr-lst1 act0 def-regs
+    over action-get-num-bits                \ pr-lst1 act0 def-regs nb
+    region-max-x                            \ pr-lst1 act0 def-regs reg-max
+    over list-push-struct                   \ pr-lst1 act0 def-regs
 
-    over action-get-adj-pairs               \ act0 adj-new pr-lst
+    rot                                     \ act0 def-regs pr-lst1
 
-    foreach                                 \ act0 adj-new pr-lnk regx
-        region-get-states                   \ act0 adj-new pr-lnk sta1 sta1
-        state-~a+~b                         \ act0 adj-new pr-lnk reg-lst'
-        dup                                 \ act0 adj-new pr-lnk reg-lst' reg-lst'
-        #3 pick                             \ act0 adj-new pr-lnk reg-lst' reg-lst' adj-new
-        region-list-intersections-nosubs    \ act0 adj-new pr-lnk reg-lst' adj-new2
+    foreach                                 \ act0 def-regs pr-lnk regx
+        region-get-states                   \ act0 def-regs pr-lnk sta1 sta1
+        state-~a+~b                         \ act0 def-regs pr-lnk reg-lst'
+        dup                                 \ act0 def-regs pr-lnk reg-lst' reg-lst'
+        #3 pick                             \ act0 def-regs pr-lnk reg-lst' reg-lst' def-regs
+        region-list-intersections-nosubs    \ act0 def-regs pr-lnk reg-lst' def-regs2
 
         \ Clean up.
-        swap region-list-deallocate         \ act0 adj-new pr-lnk adj-new2
-        rot region-list-deallocate          \ act0 pr-lnk adj-new2
-        swap                                \ act0 adj-new2 pr-lnk
+        swap region-list-deallocate         \ act0 def-regs pr-lnk def-regs2
+        rot region-list-deallocate          \ act0 pr-lnk def-regs2
+        swap                                \ act0 def-regs2 pr-lnk
     next-item
-                                            \ act0 adj-new
-    swap                                    \ adj-new act0
-    _action-update-adj-regions              \
+                                            \ act0 def-regs
+    nip                                     \ def-regs
+;
+
+\ Recalc possible regions, from adjacent, incmpatible pairs.
+: action-recalc-adj-pair-regions ( act0 -- )
+    \ Check args.
+    assert( tos is-action? )
+
+    \ Calc new regions.
+    dup action-get-adj-pairs                    \ act0 pr-lst
+    over                                        \ act0 pr-lst act0
+    action-calc-possible-regions-from-dis-pairs \ act0 reg-lst
+    cr over .action-inst-ids space ." new adj regions: " dup .region-list cr
+
+    \ Update regions.
+    swap                                        \ adj-new act0
+    _action-update-adj-regions
 ;
 
 \ Recalc possible regions, from non-adjacent, incompatible pairs.
@@ -1718,34 +1600,15 @@ action-groups-disp                      cell+   constant action-function-disp   
     assert( tos is-action? )
     \ cr ." action-recalc-nadj-pair-regions: start: " cr
 
-    \ Init result list.
-    list-new                                \ act0 nadj-new
-    over action-get-num-bits                \ act0 nadj-new nb
-    region-max-x                            \ act0 nadj-new reg-max
-    over list-push-struct                   \ act0 nadj-new
-
-    \ Check each pair.
-    over action-get-nadj-pairs              \ act0 nadj-new pr-lst
-
-    foreach                                 \ act0 nadj-new pr-lnk regx
-        region-get-states                   \ act0 nadj-new pr-lnk sta1 sta0
-        state-~a+~b                         \ act0 nadj-new pr-lnk reg-lst'
-        dup                                 \ act0 nadj-new pr-lnk reg-lst' reg-lst'
-        #3 pick                             \ act0 nadj-new pr-lnk reg-lst' reg-lst' nadj-new
-        region-list-intersections-nosubs    \ act0 nadj-new pr-lnk reg-lst' nadj-new2
-
-        \ Clean up.
-        swap region-list-deallocate         \ act0 nadj-new pr-lnk nadj-new2
-        rot region-list-deallocate          \ act0 pr-lnk nadj-new2
-        swap                                \ act0 nadj-new2 pr-lnk
-    next-item
-                                            \ act0 nadj-new
+    \ Calc new regions.
+    dup action-get-nadj-pairs                   \ act0 pr-lst
+    over                                        \ act0 pr-lst act0
+    action-calc-possible-regions-from-dis-pairs \ act0 reg-lst
     cr over .action-inst-ids space ." new nadj regions: " dup .region-list cr
-    swap                                    \ nadj-new act0
 
-    _action-update-nadj-regions             \
-
-    \ cr ." action-recalc-nadj-pair-regions: end: " cr
+    \ Update regions.
+    swap                                        \ adj-new act0
+    _action-update-nadj-regions
 ;
 
 \ Remove any nadj pairs that are no longer within an adj region.
@@ -1911,7 +1774,7 @@ action-groups-disp                      cell+   constant action-function-disp   
         exit
     then
 
-    cr ." Adding adjacent pairs: " dup .region-list space ." cur: " over action-get-adj-pairs .region-list cr
+    cr over .action-inst-ids ." Adding adjacent pairs: " dup .region-list space ." cur: " over action-get-adj-pairs .region-list cr
 
     \ Add adjacent pairs, update adjacent pair regions with incremental calculations.
     over action-get-adj-pairs                   \ sqr1 act0 pr-lst' adj-prs
@@ -1930,7 +1793,7 @@ action-groups-disp                      cell+   constant action-function-disp   
             #5 pick _action-update-adj-regions      \ sqr1 act0 pr-lst' adj-prs pr-lnk reg-lst'
             region-list-deallocate                  \ sqr1 act0 pr-lst' adj-prs pr-lnk
         else
-            cr ." Unneeded add of adj pair: " dup link-get-data .region cr
+            cr #3 pick .action-inst-ids ." Unneeded add of adj pair: " dup link-get-data .region cr
             abort
         then
     next-item
@@ -2305,28 +2168,6 @@ action-groups-disp                      cell+   constant action-function-disp   
     nip                         \ smpl'
 ;
 
-\ Take a sample for an action.
-\ The passed state s/b the domain current state.
-: action-take-sample ( sta1 act0 -- )
-    \ cr ." action-take-sample: start" cr
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-state? )
-
-    2dup                    \ sta1 act0 sta1 act0
-    action-get-function     \ sta1 act0 sta1 xt
-    execute                 \ sta1 act0 r-sta
-    rot                     \ act0 r-sta sta1
-    sample-new              \ act0 smpl
-
-    cr over .action-inst-ids space dup .sample cr
-
-    swap                    \ smpl act0
-
-    action-add-sample       \ bool
-    drop
-;
-
 \ Take an actionstep.
 \ Avoid creating a new square, unless the result is not as expected.
 : action-take-step ( actstp1 act0 -- smpl' )
@@ -2445,142 +2286,6 @@ action-groups-disp                      cell+   constant action-function-disp   
     action-get-dom-inst-id      \ tkn3 sta2 typ1 act-id dom-id
 
     actneed-new
-;
-
-\ Return true if a state does NOT have an adjacent compatible square,
-\ outside of a region.
-: action-state-possible-anchor-for-region ( sta2 reg1 act0 -- bool )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-region? )
-    assert( 3os is-state? )
-    assert( #2 pick #2 pick region-superset-of-state? )
-
-    \ Get list of all squares.
-    dup action-get-squares                  \ sta2 reg1 act0 sqr-lst
-
-    \ Get the square matching sta2.
-    #3 pick over                            \ sta2 reg1 act0 sqr-lst sta2 sqr-lst
-    square-list-find                        \ sta2 reg1 act0 sqr-lst, sqr t | f
-    invert abort" square not found?"
-
-    \ Get region edge mask.
-    #3 pick region-edge-mask                \ sta2 reg1 act0 sqr-lst sqr edg-msk'
-
-    \ Get individual bits from the edge mask.
-    dup mask-split                          \ sta2 reg1 act0 sqr-lst sqr edg-msk' msk-lst'
-    swap mask-deallocate                    \ sta2 reg1 act0 sqr-lst sqr msk-lst'
-
-    dup                                     \ sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lst'
-    foreach                                 \ sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk bit-mskx
-        #7 pick state-xor-mask              \ sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk adj-sta'
-        dup                                 \ sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk adj-sta' adj-sta'
-        #5 pick                             \ sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk adj-sta' adj-sta' sqr-lst
-        square-list-find                    \ sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk adj-sta', sqrx t | f
-        if
-            #4 pick                         \ sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk adj-sta' sqrx sqr
-            squares-compare                 \ sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk adj-sta' char
-            [char] C =                      \ sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk adj-sta' bool
-            if
-                state-deallocate            \ sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk
-                drop                        \ sta2 reg1 act0 sqr-lst sqr msk-lst'
-                mask-list-deallocate        \ sta2 reg1 act0 sqr-lst sqr
-                2drop 2drop drop
-                false
-                exit
-            else
-                state-deallocate            \ sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk
-            then
-        else
-            state-deallocate                \ sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk
-        then
-    next-item
-                                            \ sta2 reg1 act0 sqr-lst sqr msk-lst'
-    mask-list-deallocate                    \ sta2 reg1 act0 sqr-lst sqr
-    2drop 2drop drop
-    true
-;
-
-\ Return a list of non-pnc square states, or non-sampled states,
-\ adjacent to a potential anchor, outside of the anchor's region,
-\ to seek samples of.
-\ Run action-state-possible-anchor-for-region on the possible anchor state first,
-\ it should return true.
-: action-anchor-states-to-test ( sta2 reg1 act0 -- sta-lst t | f )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-region? )
-    assert( 3os is-state? )
-    assert( #2 pick #2 pick region-superset-of-state? )
-
-    \ Init non-pnc square state list, state-list.
-    >r                                      \ sta2 reg1
-    list-new list-new                       \ sta2 reg1 sta-lst' npnc-lst'
-    2swap                                   \ sta-lst' npnc-lst' sta2 reg1
-    r>                                      \ sta-lst' npnc-lst' sta2 reg1 act0
-
-    \ Scan possible states, populate the lists.
-
-    \ Get list of all squares.
-    dup action-get-squares                  \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst
-
-    \ Get the square matching sta2.
-    #3 pick over                            \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sta2 sqr-lst
-    square-list-find                        \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst, sqr t | f
-    invert abort" square not found?"
-
-    \ Get region edge mask.
-    #3 pick region-edge-mask                \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr edg-msk'
-
-    \ Get individual bits from the edge mask.
-    dup mask-split                          \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr edg-msk' msk-lst'
-    swap mask-deallocate                    \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr msk-lst'
-
-    dup                                     \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lst'
-    foreach                                 \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk bit-mskx
-        #7 pick state-xor-mask              \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk adj-sta'
-        dup                                 \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk adj-sta' adj-sta'
-        #5 pick                             \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk adj-sta' adj-sta' sqr-lst
-        square-list-find                    \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk adj-sta', sqrx t | f
-        if
-            #4 pick                         \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk adj-sta' sqrx sqr
-            squares-compare                 \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk adj-sta' char
-            [char] M =                      \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk adj-sta' bool
-            if
-                #8 pick                     \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk adj-sta' npnc-lst'
-                list-push-struct            \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk
-            else
-                state-deallocate            \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk
-            then
-        else
-            #9 pick                         \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk adj-sta' sta-lst'
-            list-push-struct                \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr msk-lst' msk-lnk
-        then
-    next-item
-                                            \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr msk-lst'
-    mask-list-deallocate                    \ sta-lst' npnc-lst' sta2 reg1 act0 sqr-lst sqr
-    2drop 2drop drop                        \ sta-lst' npnc-lst'
-
-    \ Check npnc-lst list.
-    dup list-is-not-empty?
-    if
-        swap                                \ npnc-lst' sta-lst'
-        state-list-deallocate
-        true
-        exit
-    then
-
-    list-deallocate                         \ sta-lst'
-
-    \ Check sta-lst.
-    dup list-is-not-empty?
-    if
-        true
-        exit
-    then
-
-    list-deallocate
-    false
 ;
 
 \ Return a list of squares in a region, that have a region-local maximum pn value.
@@ -3061,7 +2766,7 @@ action-groups-disp                      cell+   constant action-function-disp   
         else
             \ Make need.
             swap region-token swap  \ ret-lst cur-sta1 act0 nadj-lnk tkn sta-1
-            actneed-type-cls        \ ret-lst cur-sta1 act0 nadj-lnk tkn sta-1 typ
+            actneed-type-cls        \ ret-lst cur-sta1 act0 nadj-lnk tkn sta-1action-calc-possible-regions-from-dis-pairs typ
             #4 pick                 \ ret-lst cur-sta1 act0 nadj-lnk tkn sta-1 typ act0
             action-make-need-dis    \ ret-lst cur-sta1 act0 nadj-lnk actned
 
@@ -3081,7 +2786,7 @@ action-groups-disp                      cell+   constant action-function-disp   
 
     \ Check non-adjacent dissimilar pairs for sample-between need.
     dup action-get-nadj-pairs       \ ret-lst cur-sta1 act0 nadj-lst
-    foreach                         \ ret-lst cur-sta1 act0 nadj-lnk regx
+    foreach                         \ ret-lst cur-sta1 act0 nadj-lnk regxaction-calc-possible-regions-from-dis-pairs
         dup #3 pick                 \ ret-lst cur-sta1 act0 nadj-lnk regx regx act0
         action-get-squares          \ ret-lst cur-sta1 act0 nadj-lnk regx regx sqr-lst
         square-list-in-region       \ ret-lst cur-sta1 act0 nadj-lnk regx, sqr-lst' t | f
@@ -3209,53 +2914,5 @@ action-groups-disp                      cell+   constant action-function-disp   
    \ cr ." action needs found: " dup list-get-length dec. cr
 
     check-list-return
-;
-
-\ Return ~a + ~b regions from a pair list.
-: action-calc-possible-regions-from-dis-pairs ( pr-lst1 act0 -- reg-lst )
-    list-new                                \ pr-lst1 act0 def-regs
-    over action-get-num-bits                \ pr-lst1 act0 def-regs nb
-    region-max-x                            \ pr-lst1 act0 def-regs reg-max
-    over list-push-struct                   \ pr-lst1 act0 def-regs
-
-    rot                                     \ act0 def-regs pr-lst1
-
-    foreach                                 \ act0 def-regs pr-lnk regx
-        region-get-states                   \ act0 def-regs pr-lnk sta1 sta1
-        state-~a+~b                         \ act0 def-regs pr-lnk reg-lst'
-        dup                                 \ act0 def-regs pr-lnk reg-lst' reg-lst'
-        #3 pick                             \ act0 def-regs pr-lnk reg-lst' reg-lst' def-regs
-        region-list-intersections-nosubs    \ act0 def-regs pr-lnk reg-lst' def-regs2
-
-        \ Clean up.
-        swap region-list-deallocate         \ act0 def-regs pr-lnk def-regs2
-        rot region-list-deallocate          \ act0 pr-lnk def-regs2
-        swap                                \ act0 def-regs2 pr-lnk
-    next-item
-                                            \ act0 def-regs
-    nip                                     \ def-regs
-;
-
-\ Return the defining regions from the intersection of a list of region lists.
-: action-intersect-lol-regions ( regs-lol1 act0 -- def-regs )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-list? )
-
-    \ Init work list.
-    dup action-get-max-region               \ regs-lol1 act0 max-reg
-    list-new tuck list-push-struct          \ regs-lol1 act0 wrk-lst'
-
-    rot                                     \ act0 wrk-lst' regs-lol1
-    foreach                                 \ act0 wrk-lst' regs-lol1-lnk reg-lst-x
-        #2 pick                             \ act0 wrk-lst' regs-lol1-lnk reg-lst-x wrk-lst'
-        region-list-intersections-nosubs    \ act0 wrk-lst' regs-lol1-lnk wrk-lst-nxt'
-        rot region-list-deallocate          \ act0 regs-lol1-lnk wrk-lst2'
-        swap                                \ act0 wrk-lst-nxt' regs-lol1-lnk
-    next-item
-                                            \ act0 wrk-lst'
-    dup region-list-defining-regions        \ act0 wrk-lst' def-regs'
-    swap region-list-deallocate             \ act0 def-regs'
-    nip                                     \ def-regs'
 ;
 
