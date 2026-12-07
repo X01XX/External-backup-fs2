@@ -5,7 +5,8 @@
 
 \ Struct fields
 0                                       constant action-header-disp             \ 16 bits, [0] Struct id, [1] Use count [2] Number bits ( 8 bits )
-                                                                                \ Action instance ID ( 8 bits ) [3] Domain instance ID.
+                                                                                \ Action instance ID ( 8 bits ) [3] Domain instance ID ( 8 bits )
+                                                                                \ flags ( 8 one-bit flags, initially zero ).
 
 action-header-disp              cell+   constant action-max-region-disp         \ Maximum region.
 
@@ -91,6 +92,19 @@ action-groups-disp              cell+   constant action-function-disp           
 \ Set the action id.
 : action-set-inst-id ( id act0 -- )
     5c!
+;
+
+\ Return the action flags.
+: action-get-flags ( act0 -- char )
+    \ Check arg.
+    assert( tos is-action? )
+
+    7c@                 \ Fetch the field.
+;
+
+\ Set the action flags.
+: _action-set-flags ( char1 act0 -- )
+    7c!
 ;
 
 \ Return the maximum region from an action instance.
@@ -302,6 +316,42 @@ action-groups-disp              cell+   constant action-function-disp           
     !struct                         \ Set the field.
 ;
 
+\ Return the delete excess data flag.
+: action-get-delete-excess-data-flag ( act0 -- bool )
+    \ Check arg.
+    assert( tos is-action? )
+
+    action-get-flags        \ char
+    %10000000 and           \ 128 or 0
+
+    if
+        true
+    else
+        false
+    then
+    \ cr ." action-get-delete-excess-data-flag: " dup .bool cr
+;
+
+: _action-set-delete-excess-data-flag ( bool act0 -- )
+    \ Check arg.
+    assert( tos is-action? )
+    assert( nos is-bool? )
+    \ cr ." _action-set-delete-excess-data-flag: " over .bool cr
+
+    dup action-get-flags        \ bool act0 char
+
+    rot                         \ act0 char bool
+
+    if
+        %10000000 or
+    else
+        %01111111 and
+    then
+
+    swap                        \ char act0
+    _action-set-flags
+;
+
 \ End accessors
 
 \ Start update functions.
@@ -456,6 +506,7 @@ action-groups-disp              cell+   constant action-function-disp           
     list-new over _action-set-nadj-pairs
     list-new over _action-set-groups
     list-new over _action-set-corner-clusters
+    0 over _action-set-flags
 ;
 
 \ Print parent domain id.
@@ -2622,6 +2673,156 @@ action-groups-disp              cell+   constant action-function-disp           
     check-list-return
 ;
 
+\ Delete excess data, after there are no more needs.
+: action-delete-excess-data ( act0 -- )
+    \ Check arg.
+    assert( tos is-action? )
+    cr ." action-delete-excess-data: start" cr
+
+    \ Check nadj pairs.
+    dup action-get-nadj-pairs           \ act0 nadj-prs
+    list-is-not-empty? abort" nadj pairs?"
+
+    \ Check defining regions.
+    dup action-get-max-region           \ act0 max-reg
+    over action-get-defining-regions    \ act0 max-reg def-lst
+
+    region-list-subtract-region         \ act0 whats-left'
+    dup list-is-not-empty? abort" defining regions don't cover everything?"
+
+    \ Reuse list for states that must be kept.
+    swap                                \ kep-stas' act0
+
+    \ Check groups for required states.
+    dup action-get-groups               \ kep-stas' act0 grp-lst
+    foreach                             \ kep-stas' act0 grp-lnk grpx
+        \ Get state of first square in group square list.
+        dup group-get-squares           \ kep-stas' act0 grp-lnk grpx sqr-lst
+        list-get-first-item             \ kep-stas' act0 grp-lnk grpx sqr-0
+        square-get-state                \ kep-stas' act0 grp-lnk grpx sta-0
+
+        \ Get far state from first square state.
+        dup                             \ kep-stas' act0 grp-lnk grpx sta-0 sta-0
+        #2 pick group-get-region        \ kep-stas' act0 grp-lnk grpx sta-0 sta-0 reg
+        region-far-state                \ kep-stas' act0 grp-lnk grpx sta-0 sta-f'
+
+        \ Store far state.
+        dup                             \ kep-stas' act0 grp-lnk grpx sta-0 sta-f' sta-f'
+        #6 pick state-list-state-in?    \ kep-stas' act0 grp-lnk grpx sta-0 sta-f' bool
+        if
+            state-deallocate            \ kep-stas' act0 grp-lnk grpx sta-0
+        else
+            #5 pick list-push-struct    \ kep-stas' act0 grp-lnk grpx sta-0
+        then
+
+        \ Store first square state.
+        dup                             \ kep-stas' act0 grp-lnk grpx sta-0 sta-0
+        #5 pick state-list-state-in?    \ kep-stas' act0 grp-lnk grpx sta-0 bool
+        if
+            drop                        \ kep-stas' act0 grp-lnk grpx
+        else
+            #4 pick list-push-struct    \ kep-stas' act0 grp-lnk grpx
+        then
+
+        drop                            \ kep-stas' act0 grp-lnk
+    next-item
+
+    \ Check corner clusters for required states.
+    dup action-get-corner-clusters              \ kep-stas' act0 crn-clstrs
+    list-is-empty?                              \ kep-stas' act0 bool
+    ifnot
+        dup action-get-corner-clusters          \ kep-stas' act0 crn-clstrs
+        \ Process each corner cluster in the corner cluster list.
+        foreach                                 \ kep-stas' act0 crn-clstrs-lnk crn-clstr
+            \ Process each corner in the current corner cluster.
+            foreach                             \ kep-stas' act0 crn-clstrs-lnk crn-clstr-lnk crn-x
+                \ Check corner anchor state.
+                dup corner-get-anchor-state     \ kep-stas' act0 crn-clstrs-lnk crn-clstr-lnk crn-x sta
+                #5 pick state-list-state-in?    \ kep-stas' act0 crn-clstrs-lnk crn-clstr-lnk crn-x bool
+                ifnot
+                    dup corner-get-anchor-state \ kep-stas' act0 crn-clstrs-lnk crn-clstr-lnk crn-x sta
+                    #5 pick list-push-struct    \ kep-stas' act0 crn-clstrs-lnk crn-clstr-lnk crn-x
+                then
+
+                \ Check corner adjacent states.
+                corner-get-adjacent-states          \ kep-stas' act0 crn-clstrs-lnk crn-clstr-lnk kep-stas'
+                foreach                             \ kep-stas' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk sta-x
+                    #5 pick state-list-state-in?    \ kep-stas' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk bool
+                    ifnot
+                        dup link-get-data           \ kep-stas' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk sta-x
+                        #5 pick list-push-struct    \ kep-stas' act0 crn-clstrs-lnk crn-clstr-lnk sta-lnk
+                    then
+                next-item
+                                                    \ kep-stas' act0 crn-clstrs-lnk crn-clstr-lnk
+            next-item
+                                                    \ kep-stas' act0 crn-clstrs-lnk
+        next-item
+                                                    \ kep-stas' act0
+    then
+
+    cr ." states to keep: " over .struct-list cr
+
+    \ Get states to not keep.
+    dup action-get-squares                          \ kep-stas' act0 sqr-lst
+    square-list-states                              \ kep-stas' act0 all-stas'
+    [ ' states-eq? ] literal                        \ kep-stas' act0 all-stas' xt
+    over                                            \ kep-stas' act0 all-stas' xt all-stas'
+    #4 pick                                         \ kep-stas' act0 all-stas' xt all-stas' kep-stas'
+    list-difference-struct                          \ kep-stas' act0 all-stas' del-stas'
+
+    dup list-is-empty?
+    if
+        list-deallocate
+        state-list-deallocate
+        drop
+        state-list-deallocate
+        exit
+    then
+
+    cr ." states to delete: " dup .struct-list cr
+
+    \ Delete unneeded squares from groups.
+
+    #2 pick                                         \ kep-stas' act0 all-stas' del-stas' act0
+    action-get-groups                               \ kep-stas' act0 all-stas' del-stas' grp-lst
+    foreach                                         \ kep-stas' act0 all-stas' del-stas' grp-lnk grp-x
+        #2 pick                                     \ kep-stas' act0 all-stas' del-stas' grp-lnk grp-x del-stas'
+        swap group-get-squares                      \ kep-stas' act0 all-stas' del-stas' grp-lnk del-stas' grp-sqrs
+        square-list-remove-matching-squares         \ kep-stas' act0 all-stas' del-stas' grp-lnk num
+        drop                                        \ kep-stas' act0 all-stas' del-stas' grp-lnk
+    next-item
+                                                    \ kep-stas' act0 all-stas' del-stas'
+
+    \ Delete unneeded squares from action square list.
+    dup                                             \ kep-stas' act0 all-stas' del-stas' del-stas'
+    #3 pick action-get-squares                      \ kep-stas' act0 all-stas' del-stas' del-stas' act-sqrs
+    square-list-remove-matching-squares             \ kep-stas' act0 all-stas' del-stas' num
+    drop
+
+    \ Delete unneeded adj pairs.
+    dup #3 pick                                     \ kep-stas' act0 all-stas' del-stas' del-stas' act0
+    action-get-adj-pairs                            \ kep-stas' act0 all-stas' del-stas' del-stas' adj-prs
+    region-list-states-in                           \ kep-stas' act0 all-stas' del-stas', del-prs' t | f
+    if
+        cr ." pairs to delete: " dup .struct-list cr
+
+        dup                                         \ kep-stas' act0 all-stas' del-stas' del-prs' del-prs'
+        foreach                                     \ kep-stas' act0 all-stas' del-stas' del-prs' del-lnk del-pr-x
+            #5 pick action-get-adj-pairs            \ kep-stas' act0 all-stas' del-stas' del-prs' del-lnk del-pr-x adj-prs
+            region-list-remove                      \ kep-stas' act0 all-stas' del-stas' del-prs' del-lnk
+        next-item
+                                                    \ kep-stas' act0 all-stas' del-stas' del-prs'
+        region-list-deallocate                      \ kep-stas' act0 all-stas' del-stas'
+
+        #2 pick action-recalc-nadj-pair-regions     \ kep-stas' act0 all-stas' del-stas'
+    then
+
+    state-list-deallocate
+    state-list-deallocate
+    drop
+    state-list-deallocate
+;
+
 \ Return action needs, if any.
 : action-get-needs ( cur-sta1 act0 -- ned-lst t | f )
     \ Check args.
@@ -2704,7 +2905,9 @@ action-groups-disp              cell+   constant action-function-disp           
 
     #2 pick list-is-not-empty?
     if
-        2drop
+        true
+        swap _action-set-delete-excess-data-flag    \ ret-lst cur-sta1
+        drop                                        \ ret-lst
         true
         exit
     then
@@ -2723,7 +2926,9 @@ action-groups-disp              cell+   constant action-function-disp           
 
     #2 pick list-is-not-empty?
     if
-        2drop
+        true
+        swap _action-set-delete-excess-data-flag    \ ret-lst cur-sta1
+        drop                                        \ ret-lst
         true
         exit
     then
@@ -2779,7 +2984,9 @@ action-groups-disp              cell+   constant action-function-disp           
 
     #2 pick list-is-not-empty?
     if
-        2drop
+        true
+        swap _action-set-delete-excess-data-flag    \ ret-lst cur-sta1
+        drop                                        \ ret-lst
         true
         exit
     then
@@ -2863,7 +3070,9 @@ action-groups-disp              cell+   constant action-function-disp           
 
     #2 pick list-is-not-empty?
     if
-        2drop
+        true
+        swap _action-set-delete-excess-data-flag    \ ret-lst cur-sta1
+        drop                                        \ ret-lst
         true
         exit
     then
@@ -2896,23 +3105,38 @@ action-groups-disp              cell+   constant action-function-disp           
 
     #2 pick list-is-not-empty?
     if
-        2drop
+        true
+        swap _action-set-delete-excess-data-flag    \ ret-lst cur-sta1
+        drop                                        \ ret-lst
         true
         exit
     then
 
     \ Get anchor discovery needs.
-    dup action-get-corner-clusters-needs         \ ret-lst cur-sta1 act0, ned-lst' t | f
+    dup action-get-corner-clusters-needs            \ ret-lst cur-sta1 act0, ned-lst' t | f
     if
         dup #4 pick                                 \ ret-lst cur-sta1 act0 ned-lst' ned-lst' ret-lst
         list-append-struct                          \ ret-lst cur-sta1 act0 ned-lst'
         actneed-list-deallocate                     \ ret-lst cur-sta1 act0
     then
 
-    2drop                                           \ ret-lst
+    nip                                             \ ret-lst act0
+    over list-is-empty?
+    if
+        dup action-get-delete-excess-data-flag      \ ret-lst act0 bool
+        if
+            false over                              \ ret-lst act0 bool act0
+            _action-set-delete-excess-data-flag     \ ret-lst act0
+            dup action-delete-excess-data           \ ret-lst act0
+        then
 
-   \ cr ." action needs found: " dup list-get-length dec. cr
-
-    check-list-return
+        drop                                        \ ret-lst
+        list-deallocate
+        false
+    else
+        true                                        \ ret-lst act0 bool
+        swap _action-set-delete-excess-data-flag    \ ret-lst
+        true
+    then
 ;
 

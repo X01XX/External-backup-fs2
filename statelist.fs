@@ -227,13 +227,15 @@
 ;
 
 \ Return states in a given region.
-: state-list-in-region ( reg1 sta-lst0 -- sta-lst )
+: state-list-in-region ( reg1 sta-lst0 -- sta-lst t | f )
     \ Check args.
     assert( tos is-state-list? )
     assert( nos is-region? )
 
     [ ' state-in-region? ] literal -rot    \ xt reg1 sqr-lst0
-    list-find-all-struct                            \ ret-list
+    list-find-all-struct                   \ ret-list
+
+    check-list-return
 ;
 
 \ Append nos state-list to the tos state-list.

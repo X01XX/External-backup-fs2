@@ -1170,7 +1170,7 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
             exit
         then
     repeat
-cr ." at 2: " .stack cr
+
     list-deallocate                         \ sess0 sesned-lst
     2drop
 ;
@@ -1265,7 +1265,7 @@ cr ." at 2: " .stack cr
             .session                    \
         else                            \ sess0
             drop                        \
-            \ cr ." ps command: invalid number of arguments" cr
+            cr ." ps command: invalid number of arguments" cr
         then
         true
         \ cr ." session-eval-user-input: end: 3" cr
