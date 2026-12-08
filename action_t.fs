@@ -557,6 +557,96 @@
     cr ." action-test-calc-minimum-corner-clusters - Ok"
 ;
 
+: action-test-x
+    \ Init action.
+    [ ' noop ] literal
+    s" rXXXX 0" string-to-stack-a
+    action-new                              \ act
+
+    \ Add 1->1
+    s" s0001->s0001" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    \ Add 4->4
+    s" s0100->s0100" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    \ Add 3->C
+    s" s0011->s1100" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    \ Add C->3
+    s" s1100->s0011" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    cr dup .action cr
+
+    s" s0100" state-from-string-a dup       \ act s4 s4
+
+    #2 pick action-get-needs                \ act s4, ned-lst' t | f
+    if
+        cr s" needs: " #2 pick .struct-list-prefix cr
+        actneed-list-deallocate
+    else
+        cr ." no needs" cr
+    then
+    state-deallocate
+
+    \ Add E->1
+    s" s1110->s0001" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    \ Add B->4
+    s" s1011->s0100" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    cr dup .action cr
+
+    s" s0100" state-from-string-a dup       \ act s4 s4
+
+    #2 pick action-get-needs                \ act s4, ned-lst' t | f
+    if
+        cr s" needs: " #2 pick .struct-list-prefix cr
+        actneed-list-deallocate
+    else
+        cr ." no needs" cr
+    then
+    state-deallocate
+
+
+    \ Deallocate.
+    action-deallocate
+
+    \ Check for memory leaks.
+    check-project-deallocated
+
+    cr ." action-test-x - Ok"
+;
+
 : action-tests
     action-test-new
     action-test-add-sample

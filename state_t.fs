@@ -171,9 +171,9 @@
 
 : state-test-~a+~b
 
-    \ Init two states.
+    \ Init three states.
     s" s1101" state-from-string-a   \ stad'
-    s" s0101" state-from-string-a   \ sta5'
+    s" s0101" state-from-string-a   \ stad' sta5'
     s" s0111" state-from-string-a   \ stad' sta5' sta6'
 
     \ Get ~5 + ~7.
@@ -244,7 +244,17 @@
 
 : state-test-region-from-corners
     s" ((s1100 (s0100 s1101)) (s0111 (s0101 s1111)))" list-from-string-a    \ sta-lst
+: state-test-~a+~b
 
+    \ Init two states.
+    s" s1101" state-from-string-a   \ stad'
+    s" s0101" state-from-string-a   \ stad' sta5'
+    s" s0111" state-from-string-a   \ stad' sta5' sta6'
+
+    \ Get ~5 + ~7.
+    2dup                            \ stad' sta5' sta6' sta5' sta6'
+    state-~a+~b                     \ stad' sta5' sta6' reg-lst'
+    cr ." ~5 + ~7: " dup .region-list
     dup state-regions-from-corners                  \ sta-lst reg-lst
 
     cr ." regs: " dup .region-list cr

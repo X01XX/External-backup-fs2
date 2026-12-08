@@ -296,6 +296,7 @@
     \ Check args.
     assert( tos is-region-list? )
     assert( nos sb-region? )
+    \ cr ." region-list-subtract-region: start: " over .region space dup .region-list cr
 
     \ Init return list.
     list-new -rot                           \ ret-lst reg1 reg-lst0

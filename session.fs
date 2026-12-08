@@ -1841,7 +1841,7 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     cr ." <state> will be like: s0101, leading zeros are required."
     cr
     cr ." to <statecorr> - Change session states."
-    cr ." <statecorr> will be like: (stac (s1111 s00001))."
+    cr ." <statecorr> will be like: (stac (s1111 s000011))."
     cr
     cr ." mu - Display Memory Use."
     cr

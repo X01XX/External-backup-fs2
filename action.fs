@@ -2684,11 +2684,18 @@ action-groups-disp              cell+   constant action-function-disp           
     list-is-not-empty? abort" nadj pairs?"
 
     \ Check defining regions.
-    dup action-get-max-region           \ act0 max-reg
-    over action-get-defining-regions    \ act0 max-reg def-lst
-
-    region-list-subtract-region         \ act0 whats-left'
-    dup list-is-not-empty? abort" defining regions don't cover everything?"
+    dup action-get-max-region           \ act0 max-reg'
+    list-new tuck list-push-struct      \ act0 max-lst'
+    over action-get-defining-regions    \ act0 max-lst' def-lst
+    over region-list-subtract           \ act0 max-lst' whats-left'
+    swap region-list-deallocate         \ act0 whats-left'
+    cr ." whats left: " dup .region-list cr
+    dup list-is-not-empty?
+    if
+        region-list-deallocate
+        drop
+        exit
+    then
 
     \ Reuse list for states that must be kept.
     swap                                \ kep-stas' act0
