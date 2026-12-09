@@ -981,12 +981,12 @@
     next-item
 ;
 
-\ Return true if a square list contains a square that is
-\ incompatible to a given square.
-: square-list-any-incompatible? ( sqr1 sqr-lst0 -- bool )
+\ Return true if the union of a square and a square list would be valid.
+: square-list-union-square-ok? ( sqr1 sqr-lst0 -- bool )
     \ Check args.
     assert( tos is-square-list? )
     assert( nos is-square? )
+    \ cr ." square-list-union-square?: start: " cr
 
     foreach                 \ sqr1 sqr-lnk0 sqr0x
         #2 pick             \ sqr1 sqr-lnk0 sqr0x sqr1
@@ -994,33 +994,36 @@
         [char] I =          \ sqr1 sqr-lnk0 bool
         if
             2drop
-            true
+            false
+            \ cr ." square-list-union-square?: exit 1: " cr
             exit
         then
     next-item
                             \ sqr1
     drop
-    false
+    true
+    \ cr ." square-list-union-square?: end: " cr
 ;
 
-\ Return true if there are any incompatible square pairs
-\ between two square lists.
-: square-lists-any-incompatible-pairs? ( sqr-lst1 sqr-lst0 -- bool )
+\ Return true if the union of two square lists would be valid.
+: square-lists-union-ok? ( sqr-lst1 sqr-lst0 -- bool )
     \ Check args.
     assert( tos is-square-list? )
+    assert( tos square-list-all-compatible? )
     assert( nos is-square-list? )
+    assert( nos square-list-all-compatible? )
 
     foreach                             \ sqr-lst1 sqr-lnk0 sqr0x
         #2 pick                         \ sqr-lst1 sqr-lnk0 sqr0x sqr-lst1
-        square-list-any-incompatible?   \ sqr-lst1 sqr-lnk0 bool
-        if
+        square-list-union-square-ok?    \ sqr-lst1 sqr-lnk0 bool
+        ifnot
             2drop
-            true
+            false
             exit
         then
     next-item
                                         \ sqr-lst1
     drop
-    false
+    true
 ;
 

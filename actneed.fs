@@ -19,7 +19,8 @@ actneed-target-disp    cell+   constant actneed-info-disp       \ Zero, or a Tok
 #4 value actneed-type-cg        \ Confirm group.
 #5 value actneed-type-resunc    \ Resolve uncertainty.
 #6 value actneed-type-cc        \ Confirm corner.
-#6 value actneed-type-max
+#7 value actneed-type-dc        \ Discover corner.
+#7 value actneed-type-max
 
 \ Return true if tos is a valid actneed type.
 : is-actneed-type? ( u -- bool )
@@ -202,6 +203,10 @@ actneed-target-disp    cell+   constant actneed-info-disp       \ Zero, or a Tok
         endof
         actneed-type-cc of
             space ." Confirm corner "
+            dup actneed-get-info .token
+        endof
+            actneed-type-dc of
+            space ." Discover corner with anchor "
             dup actneed-get-info .token
         endof
         ." Unrecognized type value" abort

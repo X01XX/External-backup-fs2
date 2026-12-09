@@ -917,6 +917,17 @@
     [ ' regions-intersect? ] literal -rot list-member?
 ;
 
+\ Return a list of intersections with a given region.
+: region-list-all-intersections ( reg1 reg-lst0 -- reg-lst t | f )
+    \ Check args.
+    assert( tos is-region-list? )
+    assert( nos sb-region? )
+
+    [ ' regions-intersect? ] literal -rot
+    list-find-all-struct
+    check-list-return
+;
+
 \ Append nos region-list to the tos region-list.
 : region-list-append ( reg-lst1 reg-lst0 -- )
     \ Check args.
@@ -1505,3 +1516,37 @@
 
     check-list-return
 ;
+
+\ Return the aggregate x mask of a non-empty region list.
+: region-list-agg-x-mask ( reg-lst0 -- msk )
+    \ Check args.
+    assert( tos is-region-list? )
+    assert( tos list-is-not-empty? )
+
+    \ Init aggregate x mask with the x mask of the first region.
+    list-get-links              \ reg-lnk
+    dup link-get-data           \ reg-lnk reg-first
+    region-x-mask swap          \ msk' reg-lnk
+    link-get-next
+
+    \ Process following regions.
+    begin
+        ?dup
+    while
+        \ Get current region x mask.
+        dup link-get-data       \ msk' reg-lnk reg-x
+        region-x-mask           \ msk' reg-lnk x-msk'
+
+        \ Add region x mask to aggregate mask.
+        #2 pick                 \ msk' reg-lnk x-msk' msk'
+        over mask-or            \ msk' reg-lnk x-msk' msk-nxt'
+
+        \ Replace previous aggregate mask.
+        swap mask-deallocate    \ msk' reg-lnk msk-nxt'
+        rot mask-deallocate     \ reg-lnk msk-nxt'
+        swap                    \ msk-nxt' reg-lnk
+
+        link-get-next
+    repeat
+;
+

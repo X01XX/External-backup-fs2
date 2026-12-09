@@ -557,7 +557,7 @@
     cr ." action-test-calc-minimum-corner-clusters - Ok"
 ;
 
-: action-test-x
+: action-test-discover-corner-needs
     \ Init action.
     [ ' noop ] literal
     s" rXXXX 0" string-to-stack-a
@@ -595,19 +595,6 @@
     2dup action-add-sample drop             \ act smpl act
     action-add-sample drop                  \ act
 
-    cr dup .action cr
-
-    s" s0100" state-from-string-a dup       \ act s4 s4
-
-    #2 pick action-get-needs                \ act s4, ned-lst' t | f
-    if
-        cr s" needs: " #2 pick .struct-list-prefix cr
-        actneed-list-deallocate
-    else
-        cr ." no needs" cr
-    then
-    state-deallocate
-
     \ Add E->1
     s" s1110->s0001" sample-from-string-a   \ act smpl
     over                                    \ act smpl act
@@ -626,17 +613,14 @@
 
     cr dup .action cr
 
-    s" s0100" state-from-string-a dup       \ act s4 s4
-
-    #2 pick action-get-needs                \ act s4, ned-lst' t | f
+    dup action-discover-corner-needs        \ act, ned-lst' t | f
     if
         cr s" needs: " #2 pick .struct-list-prefix cr
+        dup list-get-length 1 <> abort" not one need?"
         actneed-list-deallocate
     else
-        cr ." no needs" cr
+        cr ." No needs?" cr abort
     then
-    state-deallocate
-
 
     \ Deallocate.
     action-deallocate
@@ -644,7 +628,7 @@
     \ Check for memory leaks.
     check-project-deallocated
 
-    cr ." action-test-x - Ok"
+    cr ." action-test-discover-corner-needs - Ok"
 ;
 
 : action-tests
@@ -657,5 +641,6 @@
     action-test-take-step-2
     action-test-take-step-3
     action-test-calc-minimum-corner-clusters
+    action-test-discover-corner-needs
     cr
 ;

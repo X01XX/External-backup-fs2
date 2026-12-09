@@ -2333,8 +2333,7 @@ action-groups-disp              cell+   constant action-function-disp           
     assert( 3os is-state? )
     assert( 4os sb-token? )
 
-    dup action-get-inst-id swap \ tkn3 sta2 typ1 act-id act0
-    action-get-dom-inst-id      \ tkn3 sta2 typ1 act-id dom-id
+    action-get-inst-ids         \ tkn3 sta2 typ1 act-id dom-id
 
     actneed-new
 ;
@@ -2361,43 +2360,56 @@ action-groups-disp              cell+   constant action-function-disp           
     \ cr ." action-max-pn-squares-in-region: end" cr
 ;
 
+\ Return a list of squares in a region.
+: action-squares-in-region ( reg1 act0 -- sqr-lst t | f )
+    \ Check args.
+    assert( tos is-action? )
+    \ cr ." action-squares-in-region: start" cr
+
+    \ Get squares in reg2.
+    action-get-squares          \ reg1 sqr-lst
+    square-list-in-region       \ sqr-lst1' t | f
+
+    \ cr ." action-squares-in-region: end" cr
+;
+
 \ Compare the squares in two regions.
 \ If there is any incompatible pair, return true.
-: action-regions-squares-incompatible? ( reg2 reg1 act0 -- bool )
+: action-regions-squares-compatible? ( reg2 reg1 act0 -- bool )
     \ Check args.
     assert( tos is-action? )
     assert( nos is-region? )
     assert( 3os is-region? )
-    \ cr ." action-regions-squares-incompatible?: start" cr
+    \ cr ." action-regions-squares-compatible?: start " #2 pick .region space over .region cr
 
-    \ Get max-pn squares for reg1.
+    \ Get squares for reg1.
     tuck                            \ reg2 act0 reg1 act0
-    action-max-pn-squares-in-region \ reg2 act0, max-lst1' t | f
+    action-squares-in-region        \ reg2 act0, sqr-lst1' t | f
     ifnot
         2drop
-        false
-        \ cr ." action-regions-squares-incompatible?: exit 1" cr
+        true
+        \ cr ." action-regions-squares-compatible?: exit 1" cr
         exit
     then
 
-    \ Get max-pn squares for reg2.
-    -rot                            \ max-lst1' reg2 act0
-    action-max-pn-squares-in-region \ max-lst1', max-lst2' t | f
+    \ Get squares for reg2.
+    -rot                            \ sqr-lst1' reg2 act0
+    action-squares-in-region        \ sqr-lst1', sqr-lst2' t | f
     ifnot
         square-list-deallocate
-        false
-        \ cr ." action-regions-squares-incompatible?: exit 2" cr
+        true
+        \ cr ." action-regions-squares-compatible?: exit 2" cr
         exit
     then
 
     \ Compare the two lists.
-    2dup                                    \ max-lst1' max-lst2' max-lst1' max-lst2'
-    square-lists-any-incompatible-pairs?    \ max-lst1' max-lst2' bool
+    2dup                                    \ sqr-lst1' sqr-lst2' sqr-lst1' sqr-lst2'
+    square-lists-union-ok?                  \ sqr-lst1' sqr-lst2' bool
 
     \ Return.
-    swap square-list-deallocate \ max-lst1' bool
+    swap square-list-deallocate \ sqr-lst1' bool
     swap square-list-deallocate \ bool
-    \ cr ." action-regions-squares-incompatible?: end: " dup .bool cr
+    \ cr ." action-regions-squares-compatible?: end: " dup .bool cr
 ;
 
 \ Return needs that will decrease possible region uncertainty,
@@ -2438,8 +2450,8 @@ action-groups-disp              cell+   constant action-function-disp           
                 link-get-data           \ ret-lst sta1 act0 sqr-lst def-lnk lnk-nxt reg-int' def-reg nxt-reg
 
                 #6 pick                 \ ret-lst sta1 act0 sqr-lst def-lnk lnk-nxt reg-int' def-reg nxt-reg act0
-                action-regions-squares-incompatible?
-                if
+                action-regions-squares-compatible?
+                ifnot
                     \ Make token for need.
                     dup region-string token-new \ ret-lst sta1 act0 sqr-lst def-lnk lnk-nxt reg-int' tkn
                     invert abort" token-new failed?"
@@ -2508,8 +2520,6 @@ action-groups-disp              cell+   constant action-function-disp           
                         \ Store need.
                         #7 pick list-push-struct        \ ret-lst sta1 act0 sqr-lst def-lnk lnk-nxt reg-int'
                     then
-                else
-                    \ cr ." regions compatible" cr
                 then
                                                         \ ret-lst sta1 act0 sqr-lst def-lnk lnk-nxt reg-int'
                 region-deallocate
@@ -2540,8 +2550,7 @@ action-groups-disp              cell+   constant action-function-disp           
     -rot                        \ tkn sta2 act0
 
     actneed-type-cc swap        \ tkn sta2 typ act0
-    dup action-get-inst-id swap \ tkn sta2 typ act-id act0
-    action-get-dom-inst-id      \ tkn sta2 typ act-id dom-id
+    action-get-inst-ids         \ tkn sta2 typ act-id dom-id
 
     actneed-new
 ;
@@ -2683,22 +2692,8 @@ action-groups-disp              cell+   constant action-function-disp           
     dup action-get-nadj-pairs           \ act0 nadj-prs
     list-is-not-empty? abort" nadj pairs?"
 
-    \ Check defining regions.
-    dup action-get-max-region           \ act0 max-reg'
-    list-new tuck list-push-struct      \ act0 max-lst'
-    over action-get-defining-regions    \ act0 max-lst' def-lst
-    over region-list-subtract           \ act0 max-lst' whats-left'
-    swap region-list-deallocate         \ act0 whats-left'
-    cr ." whats left: " dup .region-list cr
-    dup list-is-not-empty?
-    if
-        region-list-deallocate
-        drop
-        exit
-    then
-
-    \ Reuse list for states that must be kept.
-    swap                                \ kep-stas' act0
+    \ Init list for states that must be kept.
+    list-new swap                       \ kep-stas' act0
 
     \ Check groups for required states.
     dup action-get-groups               \ kep-stas' act0 grp-lst
@@ -2830,6 +2825,209 @@ action-groups-disp              cell+   constant action-function-disp           
     state-list-deallocate
 ;
 
+\ Given a group, look for adjacent, incompatible, groups.
+: ?_action-discover-corner-needs2 ( grp1 act0 -- )
+    \ Check args.
+    assert( tos is-action? )
+    assert( nos is-group? )
+
+    cr ." check group " over group-get-region .region space ." against"
+    dup action-get-groups               \ grp1 act0 grp-lst
+    foreach                             \ grp1 act0 grp-lnk grp-y
+        \ Check if group-y is the same as group-x.
+        #3 pick =                       \ grp1 act0 grp-lnk bool
+        ifnot
+            dup link-get-data           \ grp1 act0 grp-lnk grp-y
+            \ Check if group is adjcent
+            #3 pick                     \ grp1 act0 grp-lnk grp-y grp-x
+            groups-adjacent?            \ grp1 act0 grp-lnk bool
+            if
+                dup link-get-data       \ grp1 act0 grp-lnk grp-y
+                dup group-get-region space .region
+
+                group-get-squares       \ grp1 act0 grp-lnk sqrs-y
+                #3 pick                 \ grp1 act0 grp-lnk sqrs-y grp-x
+                group-get-squares       \ grp1 act0 grp-lnk sqrs-y sqrs-x
+                square-lists-union-ok?  \ grp1 act0 grp-lnk bool
+                if
+                    space ." C"
+                else
+                    space ." I"
+                then
+            then
+        then
+    next-item
+    cr
+                                        \ grp1 act0
+    2drop
+;
+
+\ Return an corner discovery need.
+: action-make-need-dc ( targ-sta3 anc-sta2 reg1 act0 -- ned )
+    \ Check args.
+    assert( tos is-action? )
+    assert( nos is-region? )
+    assert( 3os is-state? )
+    assert( 4os is-state? )
+
+    \ Make token.
+    rot state-string                        \ targ-sta3 reg1 act0 c-addr u
+    token-new                               \ targ-sta3 reg1 act0, tkn t | f
+    invert abort" token-new failed?"
+
+    s"  in group " #2 pick token-concatenate \ targ-sta3 reg1 act0 tkn bool
+    invert abort" token-concatonate failed?"
+
+    rot region-string                       \ targ-sta3 act0 tkn c-addr u
+    #2 pick token-concatenate               \ targ-sta3 act0 tkn bool
+    invert abort" token-concatonate failed?"
+
+    -rot                                    \ tkn targ-sta3 act0
+
+    actneed-type-dc swap                    \ tkn targ-sta3 typ act0
+    action-get-inst-ids                     \ tkn targ-sta3 typ act-id dom-id
+
+    actneed-new                             \ ned
+;
+
+\ Given a group, look for adjacent, incompatible pairs, with different bit masks,
+\ that add up to the group region edge mask.
+: _action-discover-corner-needs2 ( grp1 act0 -- ned-lst t | f )
+    \ Check args.
+    assert( tos is-action? )
+    assert( nos is-group? )
+
+    \ cr ." check group " over group-get-region .region
+
+    \ Get adjacent pairs that intersect the region.
+    over group-get-region           \ grp1 act0 g-reg
+    over action-get-adj-pairs       \ grp1 act0 g-reg adj-lst
+    region-list-all-intersections   \ grp1 act0, ints' t | f
+    ifnot
+        cr
+        2drop
+        false
+        exit
+    then
+
+    \ space ." pairs: " dup .region-list
+
+    \ Check that the number of adj pairs in GE the number of region edges.
+    #2 pick group-get-region        \ grp1 act0 ints' g-reg
+    region-edge-mask                \ grp1 act0 ints' g-edg-msk'
+    dup mask-num-bits-set           \ grp1 act0 ints' g-edg-msk' nb
+    #2 pick list-get-length         \ grp1 act0 ints' g-edg-msk' nb len
+    <                               \ grp1 act0 ints' g-edg-msk' bool
+    if
+        mask-deallocate
+        region-list-deallocate
+        2drop
+        false
+        exit
+    then
+
+    \ Check if all region edges are defined by adjacent pairs.
+    over region-list-agg-x-mask     \ grp1 act0 ints' g-edg-msk' ag-x-msk'
+    2dup masks-eq?                  \ grp1 act0 ints' g-edg-msk' ag-x-msk' bool
+    ifnot
+        mask-deallocate
+        mask-deallocate
+        region-list-deallocate
+        2drop
+        false
+        exit
+    then
+
+    \ Generate a list of single bit edge positions.
+    mask-deallocate                 \ grp1 act0 ints' g-edg-msk'
+    dup mask-split                  \ grp1 act0 ints' g-edg-msk' edg-msks'
+    swap mask-deallocate            \ grp1 act0 ints' edg-msks'
+
+    \ Get a state from the adjacent pairs, that is in the region, it can be an anchor.
+    over list-get-first-item        \ grp1 act0 ints' edg-msks' adj-reg
+    dup region-get-state-0          \ grp1 act0 ints' edg-msks' adj-reg sta-0
+    #5 pick group-get-region        \ grp1 act0 ints' edg-msks' adj-reg sta-0 g-reg
+    region-superset-of-state?       \ grp1 act0 ints' edg-msks' adj-reg bool
+    if
+        region-get-state-0          \ grp1 act0 ints' edg-msks' anc-sta
+    else
+        region-get-state-1          \ grp1 act0 ints' edg-msks' anc-sta
+    then
+
+    \ Init need-list.
+    list-new                        \ grp1 act0 ints' edg-msks' anc-sta ned-lst'
+
+    \ Make needs.
+    #2 pick                         \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks'
+    foreach                         \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk msk-x
+        \ Calc target state, adjacent to the anchor state, outside of the region.
+        #3 pick                     \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk msk-x anc-sta
+        state-xor-mask              \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta'
+
+        \ If there does not exist a pnc square for the state, make a need.
+        dup                         \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta' targ-sta'
+        #7 pick                     \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta' targ-sta' act0
+        action-find-square          \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta', sqr t | f
+        if
+            square-get-pnc          \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta' bool
+        else
+            false                   \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta' bool
+        then
+
+        if
+                                    \ pnc square found.
+            state-deallocate        \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk
+        else
+            \ Make need.
+            #3 pick                     \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta' anc-sta
+            #8 pick group-get-region    \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta' anc-sta g-reg
+            #8 pick                     \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta' anc-sta g-reg act0
+            action-make-need-dc         \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk ned'
+
+            \ Store need.
+            #2 pick list-push-struct    \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk
+        then
+    next-item
+                                    \ grp1 act0 ints' edg-msks' anc-sta ned-lst'
+    nip                             \ grp1 act0 ints' edg-msks' ned-lst'
+    swap mask-list-deallocate       \ grp1 act0 ints' ned-lst'
+    swap region-list-deallocate     \ grp1 act0 ned-lst'
+    nip nip                         \ ned-lst'
+    true
+;
+
+: action-discover-corner-needs ( act0 -- ned-lst t | f )
+    \ Check arg.
+    assert( tos is-action? )
+    \ cr dup .action-inst-ids space ." action-discover-corner-needs" cr
+
+    \ Init return list.
+    list-new swap                           \ ret-lst act0
+
+    dup action-get-defining-regions         \ ret-lst act0 def-regs
+    over action-get-groups                  \ ret-lst act0 def-regs grp-lst
+    foreach                                 \ ret-lst act0 def-regs grp-lnk grp-x
+        \ Check if group region is in the defined regions list.
+        group-get-region                    \ ret-lst act0 def-regs grp-lnk reg-x
+        #2 pick                             \ ret-lst act0 def-regs grp-lnk reg-x def-regs
+        region-list-member?                 \ ret-lst act0 def-regs grp-lnk bool
+        ifnot
+            dup link-get-data               \ ret-lst act0 def-regs grp-lnk grp-x
+            #3 pick                         \ ret-lst act0 def-regs grp-lnk grp-x act0
+            _action-discover-corner-needs2  \ ret-lst act0 def-regs grp-lnk, ned-lst' t | f
+            if
+                dup                         \ ret-lst act0 def-regs grp-lnk ned-lst' ned-lst'
+                #5 pick                     \ ret-lst act0 def-regs grp-lnk ned-lst' ned-lst' ret-lst
+                list-append-struct          \ ret-lst act0 def-regs grp-lnk ned-lst'
+                actneed-list-deallocate     \ ret-lst act0 def-regs grp-lnk
+            then
+        then
+    next-item
+                                            \ ret-lst act0 def-regs
+    2drop
+    check-list-return
+;
+
 \ Return action needs, if any.
 : action-get-needs ( cur-sta1 act0 -- ned-lst t | f )
     \ Check args.
@@ -2893,7 +3091,7 @@ action-groups-disp              cell+   constant action-function-disp           
         action-find-square          \ ret-lst cur-sta1 act0 nadj-lnk regx sta-1, sqrx t | f
         invert abort" square find failed?"
 
-        \ Check if not pnc.
+        \ Check if not pnc.get-needs
         square-get-pnc              \ ret-lst cur-sta1 act0 nadj-lnk regx sta-1 bool
         if
             2drop                   \ ret-lst cur-sta1 act0 nadj-lnk
@@ -2919,7 +3117,7 @@ action-groups-disp              cell+   constant action-function-disp           
         exit
     then
 
-    \ Check for dissimilar defining regions intersections.
+    \ Check focrr dissimilar defining regions intersections.
     2dup action-calc-resolve-uncertainty-needs  \ ret-lst cur-sta1 act0, ned-lst' t | f
     if
         dup                                     \ ret-lst cur-sta1 act0 ned-lst' ned-lst'
@@ -3119,7 +3317,7 @@ action-groups-disp              cell+   constant action-function-disp           
         exit
     then
 
-    \ Get anchor discovery needs.
+    \ Get corner confirmation needs.
     dup action-get-corner-clusters-needs            \ ret-lst cur-sta1 act0, ned-lst' t | f
     if
         dup #4 pick                                 \ ret-lst cur-sta1 act0 ned-lst' ned-lst' ret-lst
@@ -3127,23 +3325,62 @@ action-groups-disp              cell+   constant action-function-disp           
         actneed-list-deallocate                     \ ret-lst cur-sta1 act0
     then
 
-    nip                                             \ ret-lst act0
-    over list-is-empty?
+    #2 pick list-is-not-empty?
     if
-        dup action-get-delete-excess-data-flag      \ ret-lst act0 bool
-        if
-            false over                              \ ret-lst act0 bool act0
-            _action-set-delete-excess-data-flag     \ ret-lst act0
-            dup action-delete-excess-data           \ ret-lst act0
-        then
-
+        true
+        swap _action-set-delete-excess-data-flag    \ ret-lst cur-sta1
         drop                                        \ ret-lst
+        true
+        exit
+    then
+
+    \ Check if defining regions cover everythitg.
+    dup action-get-max-region                       \ ret-lst cur-sta1 act0 reg-max
+    over action-region-covered-by-defining-regions? \ ret-lst cur-sta1 act0 bool
+    ifnot
+        dup action-discover-corner-needs            \ ret-lst cur-sta1 act0, ned-lst' t | f
+        if
+            dup #4 pick                             \ ret-lst cur-sta1 act0 ned-lst' ned-lst' ret-lst
+            list-append-struct                      \ ret-lst cur-sta1 act0 ned-lst'
+            actneed-list-deallocate                 \ ret-lst cur-sta1 act0
+        then
+    then
+
+    #2 pick list-is-not-empty?
+    if
+        true
+        swap _action-set-delete-excess-data-flag    \ ret-lst cur-sta1
+        drop                                        \ ret-lst
+        true
+        exit
+    then
+
+    \ Check if defining regions cover everythitg.
+    dup action-get-max-region                       \ ret-lst cur-sta1 act0 reg-max
+    over action-region-covered-by-defining-regions? \ ret-lst cur-sta1 act0 bool
+    if
+        nip                                             \ ret-lst act0
+        over list-is-empty?
+        if
+            dup action-get-delete-excess-data-flag      \ ret-lst act0 bool
+            if
+                false over                              \ ret-lst act0 bool act0
+                _action-set-delete-excess-data-flag     \ ret-lst act0
+                dup action-delete-excess-data           \ ret-lst act0
+            then
+
+            drop                                        \ ret-lst
+            list-deallocate
+            false
+        else
+            true                                        \ ret-lst act0 bool
+            swap _action-set-delete-excess-data-flag    \ ret-lst
+            true
+        then
+    else
+        2drop
         list-deallocate
         false
-    else
-        true                                        \ ret-lst act0 bool
-        swap _action-set-delete-excess-data-flag    \ ret-lst
-        true
     then
 ;
 

@@ -123,7 +123,7 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
 ;
 
 \ Return the group squares.
-: group-get-squares ( grp0 -- reg )
+: group-get-squares ( grp0 -- sqr-lst )
     \ Check arg.
     assert( tos is-group? )
 
@@ -503,10 +503,17 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     then
 
     \ Check if the square will invalidate the group.
+    2dup group-get-squares                  \ sqr1 grp0 sqr1 sqr-lst
+    square-list-union-square-ok?            \ sqr1 grp0 bool
+    ifnot
+        2drop
+        false
+        \ cr ." group-add-new-square: exit 3: "  cr
+        exit
+    then
 
     \ Add the square to the square list.
-    2dup                                    \ sqr1 grp0 sqr1 grp0
-    group-get-squares                       \ sqr1 grp0 sqr1 sqr-lst
+    2dup group-get-squares                  \ sqr1 grp0 sqr1 sqr-lst
     list-push-end-struct                    \ sqr1 grp0
 
     \ Check if the new square is in the s-region.
@@ -520,7 +527,7 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
         ifnot
             2drop
             false
-            \ cr ." group-add-new-square: exit 3: " cr
+            \ cr ." group-add-new-square: exit 4: " cr
             exit
         then
     else
@@ -529,7 +536,7 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
         ifnot
             2drop
             false
-            \ cr ." group-add-new-square: exit 4: "  cr
+            \ cr ." group-add-new-square: exit 5: "  cr
             exit
         then
         dup _group-calc-set-pnc             \ sqr1 grp0
@@ -767,7 +774,7 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
 \ Chenge the first square in a group square list.
 \ Return true if the change is made.
 : group-change-first-square ( sta1 grp0 -- )
-    \ Check arg.
+    \ Check args.
     assert( tos is-group? )
     assert( nos is-state? )
     \ cr ." group-change-first-square: sta: " over .state space dup .group cr
@@ -790,4 +797,16 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
         cr ." group-change-first-square: square not changed?" cr
     then
     2drop
+;
+
+\ Return true if two groups are adjacent.
+: groups-adjacent? ( grp1 grp0 -- bool )
+    \ Check args.
+    assert( tos is-group? )
+    assert( nos is-group? )
+
+    group-get-region        \ grp1 reg0
+    swap                    \ reg0 grp1
+    group-get-region        \ reg0 reg1
+    regions-adjacent?
 ;
