@@ -617,10 +617,35 @@
     if
         cr s" needs: " #2 pick .struct-list-prefix cr
         dup list-get-length 1 <> abort" not one need?"
+
+        s" s1001" state-from-string-a       \ act ned-lst' sta-9'
+        2dup swap                           \ act ned-lst' sta-9' sta-9' ned-lst'
+        actneed-type-dc swap                \ act ned-lst' sta-9' sta-9' typ ned-lst'
+        actneed-list-contains               \ act ned-lst' sta-9' bool
+        ifnot cr ." expected need not found?" cr abort then
+
+        state-deallocate
         actneed-list-deallocate
     else
         cr ." No needs?" cr abort
     then
+
+    \ Add 9->6
+    s" s1001->s0110" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    cr dup .action cr
+
+    \ Test.
+    dup action-get-corner-clusters          \ act crn-clstrs
+    dup list-get-length 1 <> abort" not one corner cluster?"
+
+    list-get-first-item                     \ act crn-clstr
+    list-get-length #3 <> abort" not three corners?"
 
     \ Deallocate.
     action-deallocate
