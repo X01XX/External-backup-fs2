@@ -3384,10 +3384,9 @@ action-groups-disp              cell+   constant action-function-disp           
     then
 ;
 
-\ Return true if a square may be an anchor for a region.
-\ That is, there is no adjacent square, external to the region,
-\ that is compatible.
-: action-square-any-adjacent-external-compatible-squares-for-region? ( reg2 sqr1 act0 -- bool )
+\ Return true if there are any compatible squares,
+\ adjacent to a square, external to a region ( atsetr ), the square is in.
+: action-any-atsetr-compatible-squares? ( reg2 sqr1 act0 -- bool )
     \ Check args.
     assert( tos is-action? )
     assert( nos is-square? )
@@ -3434,10 +3433,10 @@ action-groups-disp              cell+   constant action-function-disp           
     false
 ;
 
-\ Return true if a square is an anchor for a region.
-\ That is, all adjacent states, external to the region,
-\ have a corresponding square, and it is incompatible.
-: action-square-all-adjacent-external-incompatible-squares-for-region? ( reg2 sqr1 act0 -- bool )
+\ Return true if all squares
+\ adjacent to a square, external to a region ( atsetr ), the square is in,
+\ are incompatible.
+: action-all-atsetr-incompatible-squares? ( reg2 sqr1 act0 -- bool )
     \ Check args.
     assert( tos is-action? )
     assert( nos is-square? )
@@ -3497,17 +3496,190 @@ action-groups-disp              cell+   constant action-function-disp           
     assert( 3os is-region? )
     assert( over square-get-state #3 pick region-superset-of-state? )
 
-    #2 pick #2 pick #2 pick action-square-any-adjacent-external-compatible-squares-for-region?  \ reg2 sqr1 act0 bool
+    #2 pick #2 pick #2 pick                 \ reg2 sqr1 act0 reg2 sqr1 act0
+    action-any-atsetr-compatible-squares?   \ reg2 sqr1 act0 bool
     if
         2drop drop
         [char] F
         exit
     then
 
-    action-square-all-adjacent-external-incompatible-squares-for-region?    \ bool
+    action-all-atsetr-incompatible-squares? \ bool
     if
         [char] T
     else
         [char] M
     then
+;
+
+\ Return a list of incompatible square states,
+\ adjacent to a square, external to a region ( atsetr ), the square is in.
+: action-atsetr-incompatible-states ( reg2 sqr1 act0 -- sta-lst t | f )
+    \ Check args.
+    assert( tos is-action? )
+    assert( nos is-square? )
+    assert( 3os is-region? )
+    assert( over square-get-state #3 pick region-superset-of-state? )
+
+    \ Get masks for each edge bit position.
+    #2 pick region-edge-mask        \ reg2 sqr1 act0 edg-msk'
+    dup mask-is-zero?               \ reg2 sqr1 act0 edg-msk' bool
+    if
+        mask-deallocate             \ reg2 sqr1 act0
+        2drop drop
+        0
+        exit
+    then
+
+    dup mask-split                  \ reg2 sqr1 act0 edg-msk' edg-bt-msks'
+    swap mask-deallocate            \ reg2 sqr1 act0 edg-bt-msks'
+
+    dup                             \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msks'
+
+    \ Init return state list.
+    list-new swap                   \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msks'
+
+    foreach                         \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk msk-x
+        \ Calc adjacent, external, state.
+        #5 pick square-get-state    \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk msk-x sta-1
+        state-xor-mask              \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk ext-sta'
+        dup                         \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk ext-sta' ext-sta'
+        #5 pick action-find-square  \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk ext-sta', ext-sqr t | f
+        if
+            #6 pick squares-compatible? \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk ext-sta' char
+            [char] F =                  \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk exn-sta' bool
+            if
+                \ Save state.
+                #2 pick                 \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk exn-sta' sta-lst
+                list-push-struct        \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk
+            else
+                state-deallocate        \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk
+            then
+        else
+            state-deallocate        \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk
+        then
+    next-item
+                                    \ reg2 sqr1 act0 edg-bt-msks' sta-lst
+    swap mask-list-deallocate       \ reg2 sqr1 act0 sta-lst
+    2nip nip
+    true
+;
+
+\ Return the number of incompatible squares
+\ adjacent to a square, external to a region ( atsetr ), the square is in.
+: action-num-atsetr-incompatible-states ( reg2 sqr1 act0 -- u )
+    \ Check args.
+    assert( tos is-action? )
+    assert( nos is-square? )
+    assert( 3os is-region? )
+    assert( over square-get-state #3 pick region-superset-of-state? )
+
+    action-atsetr-incompatible-states   \ sta-lst' t | f
+    if
+        dup list-get-length             \ sta-lst' len
+        swap state-list-deallocate
+    else
+        0
+    then
+;
+
+\ Return a list of more-samples-needed ( msn ) square states,
+\ adjacent to a square, external to a region ( atsetr ), the square is in.
+: action-atsetr-msn-states ( reg2 sqr1 act0 -- sta-lst t | f )
+    \ Check args.
+    assert( tos is-action? )
+    assert( nos is-square? )
+    assert( 3os is-region? )
+    assert( over square-get-state #3 pick region-superset-of-state? )
+
+    \ Get masks for each edge bit position.
+    #2 pick region-edge-mask        \ reg2 sqr1 act0 edg-msk'
+    dup mask-is-zero?               \ reg2 sqr1 act0 edg-msk' bool
+    if
+        mask-deallocate             \ reg2 sqr1 act0
+        2drop drop
+        0
+        exit
+    then
+
+    dup mask-split                  \ reg2 sqr1 act0 edg-msk' edg-bt-msks'
+    swap mask-deallocate            \ reg2 sqr1 act0 edg-bt-msks'
+
+    dup                             \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msks'
+
+    \ Init return state list.
+    list-new swap                   \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msks'
+
+    foreach                         \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk msk-x
+        \ Calc adjacent, external, state.
+        #5 pick square-get-state    \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk msk-x sta-1
+        state-xor-mask              \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk ext-sta'
+        dup                         \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk ext-sta' ext-sta'
+        #5 pick action-find-square  \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk ext-sta', ext-sqr t | f
+        if
+            #6 pick squares-compatible? \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk ext-sta' char
+            [char] M =                  \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk exn-sta' bool
+            if
+                \ Save state.
+                #2 pick                 \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk exn-sta' sta-lst
+                list-push-struct        \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk
+            else
+                state-deallocate        \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk
+            then
+        else
+            state-deallocate        \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk
+        then
+    next-item
+                                    \ reg2 sqr1 act0 edg-bt-msks' sta-lst
+    swap mask-list-deallocate       \ reg2 sqr1 act0 sta-lst
+    2nip nip
+    true
+;
+
+\ Return a list of unsampled states,
+\ adjacent to a square, external to a region ( atsetr ), the square is in.
+: action-atsetr-unsampled-states ( reg2 sqr1 act0 -- sta-lst t | f )
+    \ Check args.
+    assert( tos is-action? )
+    assert( nos is-square? )
+    assert( 3os is-region? )
+    assert( over square-get-state #3 pick region-superset-of-state? )
+
+    \ Get masks for each edge bit position.
+    #2 pick region-edge-mask        \ reg2 sqr1 act0 edg-msk'
+    dup mask-is-zero?               \ reg2 sqr1 act0 edg-msk' bool
+    if
+        mask-deallocate             \ reg2 sqr1 act0
+        2drop drop
+        0
+        exit
+    then
+
+    dup mask-split                  \ reg2 sqr1 act0 edg-msk' edg-bt-msks'
+    swap mask-deallocate            \ reg2 sqr1 act0 edg-bt-msks'
+
+    dup                             \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msks'
+
+    \ Init return state list.
+    list-new swap                   \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msks'
+
+    foreach                         \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk msk-x
+        \ Calc adjacent, external, state.
+        #5 pick square-get-state    \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk msk-x sta-1
+        state-xor-mask              \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk ext-sta'
+        dup                         \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk ext-sta' ext-sta'
+        #5 pick action-find-square  \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk ext-sta', ext-sqr t | f
+        if
+            drop
+            state-deallocate        \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk
+        else
+            \ Save state.
+            #2 pick                 \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk ext-sta' sta-lst
+            list-push-struct        \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk
+        then
+    next-item
+                                    \ reg2 sqr1 act0 edg-bt-msks' sta-lst
+    swap mask-list-deallocate       \ reg2 sqr1 act0 sta-lst
+    2nip nip
+    true
 ;

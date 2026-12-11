@@ -749,6 +749,98 @@
     cr ." action-test-anchor-checks - Ok"
 ;
 
+: action-test-atsetr-functions
+    \ Init action.
+    [ ' noop ] literal
+    s" rXXXX 0" string-to-stack-a
+    action-new                              \ act
+
+    \ Add 5->5/4
+    s" s0101->s0101" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    action-add-sample drop                  \ act
+    s" s0101->s0100" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    action-add-sample drop                  \ act
+
+    \ Add 1->3, incompatible to 5->5/4
+    s" s0001->s0011" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    action-add-sample drop                  \ act
+
+    \ Add 4->4, more samples needed to determint relationship with 5->5/4
+    s" s0100->s0100" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    action-add-sample drop                  \ act
+
+    \ Add 7->6/7, compatible with 5->5/4.
+    s" s0111->s0110" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    action-add-sample drop                  \ act
+    s" s0111->s0111" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    action-add-sample drop                  \ act
+
+    \ cr dup .action cr
+
+    s" r0101 s0101" string-to-stack-a       \ act reg sta
+    dup #3 pick action-find-square          \ act reg sta, sqr5 t | f
+    invert abort" square 5 not found?"
+    swap state-deallocate                   \ act reg sqr5
+
+    \ Test action-atsetr-incompatible-states
+    2dup #4 pick                            \ act reg sqr5 reg sqr5 act
+    action-atsetr-incompatible-states       \ act reg sqr5, sta-lst t | f
+    invert abort" No atsetr incompat states?"
+    cr ." asetr incompatible square states: " dup .state-list cr
+    dup list-get-length 1 <> abort" atsetr incompat state list length ne 1?"
+    s" s0001" state-from-string-a           \ act reg sqr5 sta-lst sta1
+    [ ' states-eq? ] literal                \ act reg sqr5 sta-lst sta1 xt
+    over #3 pick                            \ act reg sqr5 sta-lst sta1 xt sta1 sta-lst
+    list-member?                            \ act reg sqr5 sta-lst sta1 bool
+    invert abort" astetr incompat state ne s0001?"
+    state-deallocate                        \ act reg sqr5 sta-lst
+    state-list-deallocate                   \ act reg sqr5
+
+    \ Test action-atsetr-msn-states.
+    2dup #4 pick                            \ act reg sqr5 reg sqr5 act
+    action-atsetr-msn-states                \ act reg sqr5, sta-lst t | f
+    invert abort" No atsetr msn states?"
+    cr ." asetr msn square states: " dup .state-list cr
+    dup list-get-length 1 <> abort" atsetr incompat state list length ne 1?"
+    s" s0100" state-from-string-a           \ act reg sqr5 sta-lst sta4
+    [ ' states-eq? ] literal                \ act reg sqr5 sta-lst sta4 xt
+    over #3 pick                            \ act reg sqr5 sta-lst sta4 xt sta4 sta-lst
+    list-member?                            \ act reg sqr5 sta-lst sta4 bool
+    invert abort" astetr msn state ne s0100?"
+    state-deallocate                        \ act reg sqr5 sta-lst
+    state-list-deallocate                   \ act reg sqr5
+
+    \ Test action-atsetr-unsampled-states.
+    2dup #4 pick                            \ act reg sqr5 reg sqr5 act
+    action-atsetr-unsampled-states          \ act reg sqr5, sta-lst t | f
+    invert abort" No atsetr unsampled states?"
+    cr ." asetr unsampled states: " dup .state-list cr
+    dup list-get-length 1 <> abort" atsetr incompat state list length ne 1?"
+    s" s1101" state-from-string-a           \ act reg sqr5 sta-lst staD
+    [ ' states-eq? ] literal                \ act reg sqr5 sta-lst staD xt
+    over #3 pick                            \ act reg sqr5 sta-lst staD xt staD sta-lst
+    list-member?                            \ act reg sqr5 sta-lst staD bool
+    invert abort" astetr unsampled state ne s1101?"
+    state-deallocate                        \ act reg sqr5 sta-lst
+    state-list-deallocate                   \ act reg sqr5
+
+    \ Deallocate.
+    drop                                    \ act reg
+    region-deallocate
+    action-deallocate
+
+    \ Check for memory leaks.
+    check-project-deallocated
+
+    cr ." action-test-atsetr-functions - Ok"
+;
+
 : action-tests
     action-test-new
     action-test-add-sample
