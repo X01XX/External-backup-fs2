@@ -5,7 +5,7 @@
     \ Test square-new.
     s" s0101->s0111" sample-from-string-a   \ smpl
     square-new                              \ sqr
-    cr ." square 1 smpl: " dup .square             \ sqr
+    cr ." square 1 smpl: " dup .square      \ sqr
 
     \ Test square.
     dup square-get-pn 1 <> abort" pn ne 1?"
@@ -27,7 +27,7 @@
     s" s0101->s0111" sample-from-string-a   \ sqr smpl
     over square-add-sample                  \ sqr bool
     abort" square changed?"
-    cr ." square 3 smpl: " dup .square             \ sqr
+    cr ." square 3 smpl: " dup .square      \ sqr
 
     \ Add a sample 4.
     s" s0101->s0111" sample-from-string-a   \ sqr smpl
@@ -50,7 +50,7 @@
     else
         true abort" square did not change?"
     then
-    cr ." square 5 smpl: " dup .square             \ sqr
+    cr ." square 5 smpl: " dup .square      \ sqr
 
     \ Add a sample 6.
     s" s0101->s0111" sample-from-string-a   \ sqr smpl
@@ -62,7 +62,7 @@
         dup square-get-pnc false? abort" pnc false?"
         dup square-get-rules list-is-empty? false? abort" rule list not empty?"
     then
-    cr ." square 6 smpl: " dup .square             \ sqr
+    cr ." square 6 smpl: " dup .square      \ sqr
 
     \ Add a sample 7.
     s" s0101->s0101" sample-from-string-a   \ sqr smpl
@@ -107,12 +107,7 @@
 
     \ Compare.
     2dup squares-compare-pnx-pn0            \ sqr-pn1 sqr-pn0 char
-    [char] M =
-    if
-        cr ." compare pn1 pn0 to M - Ok"
-    else
-        true abort" comparison not M?"
-    then
+    [char] M <> abort" comparison not M?"
 
     \ Change sqr-pn1 to pnc == true.
     s" s0100->s0111" sample-from-string-a   \ sqr-pn1 sqr-pn0 smpl
@@ -124,12 +119,7 @@
 
     \ Compare.
     2dup squares-compare-pnx-pn0            \ sqr-pn1 sqr-pn0 char
-    [char] I =
-    if
-        cr ." compare pn1 pn0 to I - Ok"
-    else
-        true abort" comparison not I?"
-    then
+    [char] F <> abort" comparison not F?"
 
     \ Clean up.
     square-deallocate
@@ -153,14 +143,9 @@
 
     \ Test compatibility.
     2dup                                    \ sqr1 sqr2 sqr1 sqr2
-    squares-compare-pn1-pn1                 \ sqr1 sqr2 C
-    [char] C =
-    if
-        cr ." square-test-compare-pn1-pn1 = C - Ok"
-        square-deallocate
-    else
-        true abort" pn1 pn1 not C?"
-    then
+    squares-compare-pn1-pn1                 \ sqr1 sqr2 char
+    [char] T <> abort" pn1 pn1 not T?"
+    square-deallocate
 
     \ Create an incompatible second square.
     s" s0101->s0011" sample-from-string-a   \ sqr1 smpl
@@ -168,15 +153,10 @@
 
     \ Test compatibility.
     2dup                                    \ sqr1 sqr2 sqr1 sqr2
-    squares-compare-pn1-pn1                 \ sqr1 sqr2 I
-    [char] I =
-    if
-        cr ." square-test-compare-pn1-pn1 = I - Ok"
-        square-deallocate
-    else
-        true abort" pn1 pn1 not I?"
-    then
+    squares-compare-pn1-pn1                 \ sqr1 sqr2 char
+    [char] F <> abort" pn1 pn1 not F?"
 
+    square-deallocate
     square-deallocate
 
     \ Check for memory leaks.
@@ -186,7 +166,6 @@
 ;
 
 : squares-test-compare-pn1-pn2
-
     \ Create pn1 square.
     s" s0100->s0111" sample-from-string-a   \ smpl
     square-new                              \ sqr-pn1
@@ -199,13 +178,8 @@
 
     \ Test compatibility.
     2dup                                    \ sqr-pn1 sqr-pn2 sqr-pn1 sqr-pn2
-    squares-compare-pn1-pn2                 \ sqr-pn1 sqr-pn2 M
-    [char] M =
-    if
-        cr ." square-test-compare-pn1-pn2 = M - Ok"
-    else
-        true abort" pn1 pn1 not M?"
-    then
+    squares-compare-pn1-pn2                 \ sqr-pn1 sqr-pn2 char
+    [char] M <> abort" pn1 pn2 not M?"
 
     \ Make pn1 square incompatible by adding a sample.
     s" s0100->s0111" sample-from-string-a   \ sqr-pn1 sqr-pn2 smpl
@@ -214,14 +188,10 @@
 
     \ Test compatibility.
     2dup                                    \ sqr-pn1 sqr-pn2 sqr-pn1 sqr-pn2
-    squares-compare-pn1-pn2                 \ sqr-pn1 sqr-pn2 I
-    [char] I =
-    if
-        cr ." square-test-compare-pn1-pn2 = I - Ok"
-        swap square-deallocate              \ sqr-pn2
-    else
-        true abort" pn1 pn1 not I?"
-    then
+    squares-compare-pn1-pn2                 \ sqr-pn1 sqr-pn2 char
+    [char] F <> abort" pn1 pn2 not F?"
+
+    swap square-deallocate                  \ sqr-pn2
 
     \ Create incompatible pn1 square.
     s" s0100->s1111" sample-from-string-a   \ sqr-pn2 smpl
@@ -230,15 +200,10 @@
     \ Compare.
     swap                                    \ sqr-pn1 sqr-pn2
     2dup                                    \ sqr-pn1 sqr-pn2 sqr-pn1 sqr-pn2
-    squares-compare-pn1-pn2                 \ sqr-pn1 sqr-pn2 I
-    [char] I =
-    if
-        cr ." square-test-compare-pn1-pn2 = I - Ok"
-        swap square-deallocate              \ sqr-pn2
-    else
-        true abort" pn1 pn1 not I?"
-    then
+    squares-compare-pn1-pn2                 \ sqr-pn1 sqr-pn2 char
+    [char] F <> abort" pn1 pn2 not F?"
 
+    square-deallocate
     square-deallocate
 
     \ Check for memory leaks.
@@ -248,6 +213,34 @@
 ;
 
 : squares-test-compare-pn2-pn2
+    \ Create square 5->4/5.
+    s" s0101->s0100" sample-from-string-a   \ smpl
+    square-new                              \ sqr-pn2a
+    s" s0101->s0101" sample-from-string-a   \ sqr-pn2a smpl
+    over square-add-sample drop             \ sqr-pn2a
+
+    \ Create square 4->4/5
+    s" s0100->s0100" sample-from-string-a   \ sqr-pn2a smpl
+    square-new                              \ sqr-pn2a sqr-pn2b
+    s" s0100->s0101" sample-from-string-a   \ sqr-pn2a sqr-pn2b smpl
+    over square-add-sample drop             \ sqr-pn2a sqr-pn2b
+
+    2dup squares-compare-pn2-pn2            \ sqr-pn2a sqr-pn2 char
+    [char] T <> abort" pn2 pn2 not T?"
+
+    square-deallocate                       \ sqr-pn2a
+
+    \ Create square 4->4/6
+    s" s0100->s0100" sample-from-string-a   \ sqr-pn2a smpl
+    square-new                              \ sqr-pn2a sqr-pn2b
+    s" s0100->s0110" sample-from-string-a   \ sqr-pn2a sqr-pn2b smpl
+    over square-add-sample drop             \ sqr-pn2a sqr-pn2b
+
+    2dup squares-compare-pn2-pn2            \ sqr-pn2a sqr-pn2b char
+    [char] F <> abort" pn2 pn2 not F?"
+
+    square-deallocate                       \ sqr-pn2a
+    square-deallocate
 
     \ Check for memory leaks.
     check-project-deallocated

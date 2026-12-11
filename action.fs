@@ -1096,8 +1096,8 @@ action-groups-disp              cell+   constant action-function-disp           
             dup square-get-pnc          \ crn1 act0 sqr-lst anc-sqr adj-stas-lnk sqr pnc
             if
                 #2 pick                 \ crn1 act0 sqr-lst anc-sqr adj-stas-lnk sqr anc-sqr
-                squares-compare         \ crn1 act0 sqr-lst anc-sqr adj-stas-lnk char
-                [char] I =
+                squares-compatible?     \ crn1 act0 sqr-lst anc-sqr adj-stas-lnk char
+                [char] F =
                 ifnot
                     \ Square not incompatible.
                     2drop 2drop drop
@@ -1173,8 +1173,8 @@ action-groups-disp              cell+   constant action-function-disp           
             dup square-get-pnc          \ crn1 act0 sqr-lst anc-sqr adj-stas-lnk sqr pnc
             if
                 #2 pick                 \ crn1 act0 sqr-lst anc-sqr adj-stas-lnk sqr anc-sqr
-                squares-compare         \ crn1 act0 sqr-lst anc-sqr adj-stas-lnk char
-                [char] C =
+                squares-compatible?     \ crn1 act0 sqr-lst anc-sqr adj-stas-lnk char
+                [char] T =
                 if
                     2drop 2drop drop
                     false
@@ -1546,8 +1546,8 @@ action-groups-disp              cell+   constant action-function-disp           
             invert abort" square not found?"
 
             #6 pick                     \ sqr2 act0 pr-lst1 del-lst' sta2 pr-lnk sqr sqr2
-            squares-compare             \ sqr2 act0 pr-lst1 del-lst' sta2 pr-lnk char
-            [char] I =
+            squares-compatible?         \ sqr2 act0 pr-lst1 del-lst' sta2 pr-lnk char
+            [char] F =
             ifnot
                 \ Save pair for deletion.
                 dup link-get-data       \ sqr2 act0 pr-lst1 del-lst' sta2 pr-lnk regx
@@ -1748,8 +1748,8 @@ action-groups-disp              cell+   constant action-function-disp           
                 if
                     dup link-get-data               \ pr-lst sqr1 act0 adj-lnk sqr-lst' sqr-lnk sqrx
                     #5 pick                         \ pr-lst sqr1 act0 adj-lnk sqr-lst' sqr-lnk sqrx sqr1
-                    squares-compare                 \ pr-lst sqr1 act0 adj-lnk sqr-lst' sqr-lnk char
-                    [char] I =                      \ pr-lst sqr1 act0 adj-lnk sqr-lst' sqr-lnk bool
+                    squares-compatible?             \ pr-lst sqr1 act0 adj-lnk sqr-lst' sqr-lnk char
+                    [char] F =                      \ pr-lst sqr1 act0 adj-lnk sqr-lst' sqr-lnk bool
                     if
                         \ Make region from pair.
                         dup link-get-data           \ pr-lst sqr1 act0 adj-lnk sqr-lst' sqr-lnk sqrx
@@ -1898,8 +1898,8 @@ action-groups-disp              cell+   constant action-function-disp           
                 ifnot
                     dup link-get-data               \ pr-lst sqr1 act0 adj-lnk sqr-lst' sqr-lnk sqrx
                     #5 pick                         \ pr-lst sqr1 act0 adj-lnk sqr-lst' sqr-lnk sqrx sqr1
-                    squares-compare                 \ pr-lst sqr1 act0 adj-lnk sqr-lst' sqr-lnk char
-                    [char] I =                      \ pr-lst sqr1 act0 adj-lnk sqr-lst' sqr-lnk bool
+                    squares-compatible?             \ pr-lst sqr1 act0 adj-lnk sqr-lst' sqr-lnk char
+                    [char] F =                      \ pr-lst sqr1 act0 adj-lnk sqr-lst' sqr-lnk bool
                     if
                         \ Make region of pair.
                         dup link-get-data           \ pr-lst sqr1 act0 adj-lnk sqr-lst' sqr-lnk sqrx
@@ -3384,3 +3384,130 @@ action-groups-disp              cell+   constant action-function-disp           
     then
 ;
 
+\ Return true if a square may be an anchor for a region.
+\ That is, there is no adjacent square, external to the region,
+\ that is compatible.
+: action-square-any-adjacent-external-compatible-squares-for-region? ( reg2 sqr1 act0 -- bool )
+    \ Check args.
+    assert( tos is-action? )
+    assert( nos is-square? )
+    assert( 3os is-region? )
+    assert( over square-get-state #3 pick region-superset-of-state? )
+
+    \ Get masks for each edge bit position.
+    #2 pick region-edge-mask        \ reg2 sqr1 act0 edg-msk'
+    dup mask-is-zero?               \ reg2 sqr1 act0 edg-msk' bool
+    if
+        mask-deallocate             \ reg2 sqr1 act0
+        2drop drop
+        true
+        exit
+    then
+
+    dup mask-split                  \ reg2 sqr1 act0 edg-msk' edg-bt-msks'
+    swap mask-deallocate            \ reg2 sqr1 act0 edg-bt-msks'
+
+    dup                             \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msks'
+    foreach                         \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msk-lnk msk-x
+        \ Calc adjacent, external, state.
+        #4 pick square-get-state    \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msk-lnk msk-x sta-1
+        state-xor-mask              \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msk-lnk ext-sta'
+        dup                         \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msk-lnk ext-sta' ext-sta'
+        #4 pick action-find-square  \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msk-lnk ext-sta', ext-sqr t | f
+        if
+            #5 pick squares-compatible? \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msk-lnk ext-sta' char
+            [char] T =                  \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msk-lnk ext-sta' bool
+            if
+                state-deallocate    \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msk-lnk
+                drop
+                mask-list-deallocate
+                2drop drop
+                true
+                exit
+            then
+        then
+        state-deallocate
+    next-item
+                                    \ reg2 sqr1 act0 edg-bt-msks'
+    mask-list-deallocate
+    2drop drop
+    false
+;
+
+\ Return true if a square is an anchor for a region.
+\ That is, all adjacent states, external to the region,
+\ have a corresponding square, and it is incompatible.
+: action-square-all-adjacent-external-incompatible-squares-for-region? ( reg2 sqr1 act0 -- bool )
+    \ Check args.
+    assert( tos is-action? )
+    assert( nos is-square? )
+    assert( 3os is-region? )
+    assert( over square-get-state #3 pick region-superset-of-state? )
+
+    \ Get masks for each edge bit position.
+    #2 pick region-edge-mask        \ reg2 sqr1 act0 edg-msk'
+    dup mask-is-zero?               \ reg2 sqr1 act0 edg-msk' bool
+    if
+        mask-deallocate             \ reg2 sqr1 act0
+        2drop drop
+        true
+        exit
+    then
+
+    dup mask-split                  \ reg2 sqr1 act0 edg-msk' edg-bt-msks'
+    swap mask-deallocate            \ reg2 sqr1 act0 edg-bt-msks'
+
+    dup                             \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msks'
+    foreach                         \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msk-lnk msk-x
+        \ Calc adjacent, external, state.
+        #4 pick square-get-state    \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msk-lnk msk-x sta-1
+        state-xor-mask              \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msk-lnk ext-sta'
+        dup                         \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msk-lnk ext-sta' ext-sta'
+        #4 pick action-find-square  \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msk-lnk ext-sta', ext-sqr t | f
+        if
+            #5 pick squares-compatible? \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msk-lnk ext-sta' char
+            [char] F =                  \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msk-lnk ext-sta' bool
+        else
+            false                   \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msk-lnk ext-sta' bool
+        then
+
+        ifnot
+            state-deallocate
+            drop
+            mask-list-deallocate
+            2drop drop
+            false    \ Check args.
+            exit
+        then
+
+        state-deallocate
+    next-item
+                                    \ reg2 sqr1 act0 edg-bt-msks'
+    mask-list-deallocate
+    2drop drop
+    true
+;
+
+\ Check if a square is an anchor for a region.
+\ Return chars T = true, F = false, or M = more samples needed.
+: action-square-is-anchor-for-region? ( reg2 sqr1 act0 -- char )
+    \ Check args.
+    assert( tos is-action? )
+    assert( nos is-square? )
+    assert( 3os is-region? )
+    assert( over square-get-state #3 pick region-superset-of-state? )
+
+    #2 pick #2 pick #2 pick action-square-any-adjacent-external-compatible-squares-for-region?  \ reg2 sqr1 act0 bool
+    if
+        2drop drop
+        [char] F
+        exit
+    then
+
+    action-square-all-adjacent-external-incompatible-squares-for-region?    \ bool
+    if
+        [char] T
+    else
+        [char] M
+    then
+;

@@ -236,8 +236,8 @@
                 \ Check the pair.
                 #2 pick link-get-data       \ mpn inc-lst sqr-lnk bool1 nxt-lnk sqr1
                 over link-get-data          \ mpn inc-lst sqr-lnk bool1 nxt-lnk sqr1 sqr2
-                squares-compare             \ mpn inc-lst sqr-lnk bool1 nxt-lnk char
-                [char] I =
+                squares-compatible?         \ mpn inc-lst sqr-lnk bool1 nxt-lnk char
+                [char] F =
                 if
                     \ Get loop1 square.
                     #2 pick                 \ mpn inc-lst sqr-lnk bool1 nxt-lnk sqr-lnk
@@ -345,8 +345,8 @@
 
             \ Check if sqrx if incompatible with sqr-0.
             #3 pick over            \ sqr-lst0 sqrs-in' sqr-0 sqr-1 in-lnk sqrx sqr-0 sqrx
-            squares-compare         \ sqr-lst0 sqrs-in' sqr-0 sqr-1 in-lnk sqrx char
-            [char] I =              \ sqr-lst0 sqrs-in' sqr-0 sqr-1 in-lnk sqrx bool
+            squares-compatible?     \ sqr-lst0 sqrs-in' sqr-0 sqr-1 in-lnk sqrx char
+            [char] F =              \ sqr-lst0 sqrs-in' sqr-0 sqr-1 in-lnk sqrx bool
             if
                 2drop 2drop             \ sqr-lst0 sqrs-in'
                 square-list-deallocate  \ sqr-lst0
@@ -357,8 +357,8 @@
 
             \ Check if sqrx if incompatible with sqr-1.
             #2 pick over            \ sqr-lst0 sqrs-in' sqr-0 sqr-1 in-lnk sqrx sqr-1 sqrx
-            squares-compare         \ sqr-lst0 sqrs-in' sqr-0 sqr-1 in-lnk sqrx char
-            [char] I =              \ sqr-lst0 sqrs-in' sqr-0 sqr-1 in-lnk sqrx bool
+            squares-compatible?     \ sqr-lst0 sqrs-in' sqr-0 sqr-1 in-lnk sqrx char
+            [char] F =              \ sqr-lst0 sqrs-in' sqr-0 sqr-1 in-lnk sqrx bool
             if
                 2drop 2drop             \ sqr-lst0 sqrs-in'
                 square-list-deallocate  \ sqr-lst0
@@ -428,8 +428,8 @@
                 \ Check the pair.
                 #2 pick link-get-data           \ mpn inc-lst sqr-lst0 sqr-lnk bool1 nxt-lnk sqr1
                 over link-get-data              \ mpn inc-lst sqr-lst0 sqr-lnk bool1 nxt-lnk sqr1 sqr2
-                squares-compare                 \ mpn inc-lst sqr-lst0 sqr-lnk bool1 nxt-lnk char
-                [char] I =
+                squares-compatible?             \ mpn inc-lst sqr-lst0 sqr-lnk bool1 nxt-lnk char
+                [char] F =
                 if
                     \ Get loop1 square.
                     #2 pick                     \ mpn inc-lst sqr-lst0 sqr-lnk bool1 nxt-lnk sqr-lnk
@@ -603,8 +603,8 @@
                 #2 pick link-get-data   \ mpn sqr-lnk bool1 nxt-lnk sqr1
                 over link-get-data      \ mpn sqr-lnk bool1 nxt-lnk sqr1 sqr2
                 \ cr ." comparing: " over .square space ." and: " dup .square cr
-                squares-compare         \ mpn sqr-lnk bool1 nxt-lnk char
-                [char] I =
+                squares-compatible?     \ mpn sqr-lnk bool1 nxt-lnk char
+                [char] F =
                 if
                    2drop 2drop
                    false
@@ -728,8 +728,8 @@
         if
             dup link-get-data       \ mpn sqr1 sqr-lnk sqrx
             #2 pick                 \ mpn sqr1 sqr-lnk sqrx sqr1
-            squares-compare         \ mpn sqr1 sqr-lnk char
-            [char] I =              \ mpn sqr1 sqr-lnk bool
+            squares-compatible?     \ mpn sqr1 sqr-lnk char
+            [char] F =              \ mpn sqr1 sqr-lnk bool
             if
                 2drop drop
                 false
@@ -990,8 +990,8 @@
 
     foreach                 \ sqr1 sqr-lnk0 sqr0x
         #2 pick             \ sqr1 sqr-lnk0 sqr0x sqr1
-        squares-compare     \ sqr1 sqr-lnk0 char
-        [char] I =          \ sqr1 sqr-lnk0 bool
+        squares-compatible? \ sqr1 sqr-lnk0 char
+        [char] F =          \ sqr1 sqr-lnk0 bool
         if
             2drop
             false

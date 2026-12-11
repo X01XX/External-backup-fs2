@@ -656,6 +656,99 @@
     cr ." action-test-discover-corner-needs - Ok"
 ;
 
+: action-test-anchor-checks
+    \ Init action.
+    [ ' noop ] literal
+    s" rXXXX 0" string-to-stack-a
+    action-new                              \ act
+
+    \ Add 0->0
+    s" s0000->s0000" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    \ Add 5->5
+    s" s0101->s0101" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    \ Add 7->8
+    s" s0111->s1000" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    \ Add 8->7
+    s" s1000->s0111" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    \ Add A->5
+    s" s1010->s0101" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    cr dup .action cr
+
+    \ Test square A, which has an adjacent compatible square, 8, outside of rxx1x.
+    \ So it cannot be an anchor.
+    s" rxx1x s1010" string-to-stack-a       \ act reg-xx1x' sta-a'
+    dup #3 pick action-find-square          \ act reg-xx1x' sta-a', sqr-a t | f
+    invert abort" square A not found?"
+    swap state-deallocate                   \ act reg-xx1x' sqr-a
+    over swap                               \ act reg-xx1x' reg-xx1x' sqr-a
+    #3 pick                                 \ act reg-xx1x' reg-xx1x' sqr-a act
+    action-square-is-anchor-for-region?     \ act reg-xx1x' char
+    swap region-deallocate                  \ act char
+    [char] F <> abort" A may be an anchor for xx1x?"
+
+    \ Test square 7, which has an adjacent incompatible square, 5, outside of rxx1x.
+    \ It only needs one such square, so it is an anchor.
+    s" rxx1x s0111" string-to-stack-a       \ act reg-xx1x' sta-7'
+    dup #3 pick action-find-square          \ act reg-xx1x' sta-7', sqr-7 t | f
+    invert abort" square A not found?"
+    swap state-deallocate                   \ act reg-xx1x' sqr-7
+    over swap                               \ act reg-xx1x' reg-xx1x' sqr-7
+    #3 pick                                 \ act reg-xx1x' reg-xx1x' sqr-7 act
+    action-square-is-anchor-for-region?     \ act reg-xx1x' char
+    swap region-deallocate                  \ act bool
+    [char] T <> abort" 7 is not an anchor for xx1x?"
+
+    \ Test square 5, which has an adjacent incompatible square, 7, outside of r0x0x.
+    \ It also needs square D, so it may be an anchor.
+    s" r0x0x s0101" string-to-stack-a       \ act reg-0x0x' sta-5'
+    dup #3 pick action-find-square          \ act reg-0x0x' sta-5', sqr-5 t | f
+    invert abort" square A not found?"
+    swap state-deallocate                   \ act reg-0x0x' sqr-5
+    over swap                               \ act reg-0x0x' reg-0x0x' sqr-5
+    #3 pick                                 \ act reg-0x0x' reg-0x0x' sqr-5 act
+    action-square-is-anchor-for-region?     \ act reg-0x0x' char
+    swap region-deallocate                  \ act char
+    [char] M <> abort" 5 not a potential anchor for 0x0x?"
+
+    \ Deallocate.
+    action-deallocate
+
+    \ Check for memory leaks.
+    check-project-deallocated
+
+    cr ." action-test-anchor-checks - Ok"
+;
+
 : action-tests
     action-test-new
     action-test-add-sample

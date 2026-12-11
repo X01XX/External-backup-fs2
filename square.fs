@@ -485,7 +485,7 @@ square-samples-disp     cell+   constant square-rules-disp      \ A list of 0, 1
     drop            \ sqr-pnx
     square-get-pnc  \ pnc
     if
-        [char] I
+        [char] F
     else
         [char] M
     then
@@ -499,9 +499,9 @@ square-samples-disp     cell+   constant square-rules-disp      \ A list of 0, 1
     rule-union                                  \ rul t | f
     if
         rule-deallocate
-        [char] C
+        [char] T
     else
-        [char] I
+        [char] F
     then
 ;
 
@@ -512,7 +512,7 @@ square-samples-disp     cell+   constant square-rules-disp      \ A list of 0, 1
     1 >
     if
         2drop
-        [char] I
+        [char] F
     else
         swap square-get-rules list-get-first-item   \ sqr-pn2 rul-pn1
         swap square-get-rules                       \ rul-pn1 ruls-pn2
@@ -520,7 +520,7 @@ square-samples-disp     cell+   constant square-rules-disp      \ A list of 0, 1
         if
             [char] M
         else
-            [char] I
+            [char] F
         then
     then
 ;
@@ -533,19 +533,19 @@ square-samples-disp     cell+   constant square-rules-disp      \ A list of 0, 1
     rule-list-union             \ rul-lst t | f
     if
         rule-list-deallocate
-        [char] C
+        [char] T
     else
-        [char] I
+        [char] F
     then
 ;
 
 \ Compare two squares for union.
-\ Return char C for Compatible, I for Incompatible, M for More samples needed.
-: squares-compare ( sqr1 sqr0 -- char )
+\ Return char T for true, F for false, M for More samples needed.
+: squares-compatible? ( sqr1 sqr0 -- char )
     \ Check args.
     assert( tos is-square? )
     assert( nos is-square? )
-    \ cr ." squares-compare: start: " .stack cr
+    \ cr ." squares-compatible?: start: " .stack cr
 
     over square-get-pn      \ sqr1 sqr0 pn1
     over square-get-pn      \ sqr1 sqr0 pn1 pn0
@@ -580,7 +580,7 @@ square-samples-disp     cell+   constant square-rules-disp      \ A list of 0, 1
             case
                 0 of
                     2drop
-                    [char] C
+                    [char] T
                 endof
                 1 of
                     squares-compare-pnx-pn0
@@ -592,7 +592,7 @@ square-samples-disp     cell+   constant square-rules-disp      \ A list of 0, 1
         endof
         true abort" unknown pn?"
     endcase
-    \ cr ." squares-compare: end: " .stack cr
+    \ cr ." squares-compatible?: end: " .stack cr
 ;
 
 \ Return the number of bits used in square states.
