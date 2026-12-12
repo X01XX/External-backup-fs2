@@ -790,7 +790,7 @@
 
     \ Test action-atsetr-incompatible-states
     2dup #4 pick                            \ act reg sqr5 reg sqr5 act
-    action-atsetr-incompatible-states       \ act reg sqr5, sta-lst t | f
+    action-find-atsetr-incompatible-states  \ act reg sqr5, sta-lst t | f
     invert abort" No atsetr incompat states?"
     cr ." asetr incompatible square states: " dup .state-list cr
     dup list-get-length 1 <> abort" atsetr incompat state list length ne 1?"
@@ -802,33 +802,27 @@
     state-deallocate                        \ act reg sqr5 sta-lst
     state-list-deallocate                   \ act reg sqr5
 
-    \ Test action-atsetr-msn-states.
+    \ Test action-atsetr-msn-state.
     2dup #4 pick                            \ act reg sqr5 reg sqr5 act
-    action-atsetr-msn-states                \ act reg sqr5, sta-lst t | f
+    action-find-atsetr-msn-state            \ act reg sqr5, sta t | f
     invert abort" No atsetr msn states?"
-    cr ." asetr msn square states: " dup .state-list cr
-    dup list-get-length 1 <> abort" atsetr incompat state list length ne 1?"
-    s" s0100" state-from-string-a           \ act reg sqr5 sta-lst sta4
-    [ ' states-eq? ] literal                \ act reg sqr5 sta-lst sta4 xt
-    over #3 pick                            \ act reg sqr5 sta-lst sta4 xt sta4 sta-lst
-    list-member?                            \ act reg sqr5 sta-lst sta4 bool
+    cr ." asetr msn square state: " dup .state cr
+    s" s0100" state-from-string-a           \ act reg sqr5 sta sta4
+    2dup states-eq?                         \ act reg sqr5 sta sta4 bool
     invert abort" astetr msn state ne s0100?"
-    state-deallocate                        \ act reg sqr5 sta-lst
-    state-list-deallocate                   \ act reg sqr5
+    state-deallocate                        \ act reg sqr5 sta
+    state-deallocate                        \ act reg sqr5
 
-    \ Test action-atsetr-unsampled-states.
+    \ Test action-atsetr-unsampled-state.
     2dup #4 pick                            \ act reg sqr5 reg sqr5 act
-    action-atsetr-unsampled-states          \ act reg sqr5, sta-lst t | f
-    invert abort" No atsetr unsampled states?"
-    cr ." asetr unsampled states: " dup .state-list cr
-    dup list-get-length 1 <> abort" atsetr incompat state list length ne 1?"
-    s" s1101" state-from-string-a           \ act reg sqr5 sta-lst staD
-    [ ' states-eq? ] literal                \ act reg sqr5 sta-lst staD xt
-    over #3 pick                            \ act reg sqr5 sta-lst staD xt staD sta-lst
-    list-member?                            \ act reg sqr5 sta-lst staD bool
+    action-find-atsetr-unsampled-state      \ act reg sqr5, sta t | f
+    invert abort" No atsetr unsampled state?"
+    cr ." asetr unsampled state: " dup .state cr
+    s" s1101" state-from-string-a           \ act reg sqr5 sta staD
+    2dup states-eq?                         \ act reg sqr5 sta staD bool
     invert abort" astetr unsampled state ne s1101?"
-    state-deallocate                        \ act reg sqr5 sta-lst
-    state-list-deallocate                   \ act reg sqr5
+    state-deallocate                        \ act reg sqr5 sta
+    state-deallocate                        \ act reg sqr5
 
     \ Deallocate.
     drop                                    \ act reg
@@ -889,10 +883,11 @@
 
     cr dup .action cr
 
-    dup action-discover-anchor-needs        \ act, ned-lst t | f
+    dup action-discover-anchor-needs        \ act, ned t | f
+
     if
-        cr s" Needs: " #2 pick .struct-list-prefix cr
-        actneed-list-deallocate
+        cr ." Need: " dup .actneed cr
+        actneed-deallocate
     else
         cr ." No needs?" cr
     then
