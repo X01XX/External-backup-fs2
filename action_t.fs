@@ -841,6 +841,71 @@
     cr ." action-test-atsetr-functions - Ok"
 ;
 
+: action-test-discover-anchor-needs
+    \ Init action.
+    [ ' noop ] literal
+    s" rXXXX 0" string-to-stack-a
+    action-new                              \ act
+
+    \ Add 1->1
+    s" s0001->s0001" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    \ Add 4->4
+    s" s0100->s0100" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    \ Add 3->C
+    s" s0011->s1100" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    \ Add C->3
+    s" s1100->s0011" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    \ Add 5->5
+    s" s0101->s0101" sample-from-string-a   \ act smpl
+    over                                    \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    2dup action-add-sample drop             \ act smpl act
+    action-add-sample drop                  \ act
+
+    cr dup .action cr
+
+    dup action-discover-anchor-needs        \ act, ned-lst t | f
+    if
+        cr s" Needs: " #2 pick .struct-list-prefix cr
+        actneed-list-deallocate
+    else
+        cr ." No needs?" cr
+    then
+
+    \ Deallocate.
+    action-deallocate
+
+    \ Check for memory leaks.
+    check-project-deallocated
+
+    cr ." action-test-discover-anchor-needs - Ok"
+;
+
 : action-tests
     action-test-new
     action-test-add-sample

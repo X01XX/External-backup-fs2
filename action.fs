@@ -3683,3 +3683,124 @@ action-groups-disp              cell+   constant action-function-disp           
     2nip nip
     true
 ;
+
+\ Fusction used to sort a list of ( state num ) in descending num order.
+: action-compare-sta-num ( sta-num1 sta-num0 --bool )
+    list-get-second-item        \ sta-num1 num0
+    swap list-get-second-item   \ num0 num1
+    >
+;
+
+\ Return a need, to discover an anchor among non-defining regions.
+: action-discover-anchor-needs ( act0 -- ned t | f )
+    \ Check arg.
+    assert( tos is-action? )
+
+    \ Get states not in defining regions.
+    dup action-get-squares          \ act0 sqr-lst
+    square-list-states              \ act0 sta-lst1'
+    dup                             \ act0 sta-lst1' sta-lst1'
+    #2 pick                         \ act0 sta-lst1' sta-lst1' act0
+    action-get-defining-regions     \ act0 sta-lst1' sta-lst1' def-regs
+    region-list-states-not-in       \ act0 sta-lst1' sta-lst2'
+    swap state-list-deallocate      \ act0 sta-lst2'
+
+    dup list-is-empty?
+    if
+        list-deallocate
+        drop
+        false
+        exit
+    then
+
+    cr ." states not in defining regions: " dup .state-list cr
+
+    \ Get max num incompatible, adjacent, square states.
+    list-new                            \ act0 sta-lst2' sta-num-lst'
+    over                                \ act0 sta-lst2' sta-num-lst' sta-lst2'
+    foreach                             \ act0 sta-lst2' sta-num-lst' sta-lnk sta-x
+        \ Get number adjacent, incompatible, squares.
+        dup                             \ act0 sta-lst2' sta-num-lst' sta-lnk sta-x sta-x
+        #5 pick action-get-adj-pairs    \ act0 sta-lst2' sta-num-lst' sta-lnk sta-x sta-x adj-prs
+        region-list-num-state-in        \ act0 sta-lst2' sta-num-lst' sta-lnk sta-x n-in
+
+        \ Make state num pair.
+        list-new                        \ act0 sta-lst2' sta-num-lst' sta-lnk sta-x n-in sta-num
+        tuck list-push                  \ act0 sta-lst2' sta-num-lst' sta-lnk sta-x sta-num
+        tuck list-push-struct           \ act0 sta-lst2' sta-num-lst' sta-lnk sta-num
+
+        \ Store pair.
+        #2 pick                         \ act0 sta-lst2' sta-num-lst' sta-lnk sta-num sta-num-lst'
+        list-push-struct                \ act0 sta-lst2' sta-num-lst' sta-lnk
+    next-item
+                                        \ act0 sta-lst2' sta-num-lst'
+
+    \ Sort states into descending number order.
+    [ ' action-compare-sta-num ] literal    \ act0 sta-lst2' sta-num-lst' xt
+    over list-sort                          \ act0 sta-lst2' sta-num-lst'
+    cr ." pairs: " dup .struct-list cr
+
+    \ Replace state list with states in sort order.
+    swap state-list-deallocate              \ act0 sta-num-lst'
+    list-new                                \ act0 sta-num-lst' sta-lst3'
+    over                                    \ act0 sta-num-lst' sta-lst3' sta-num-lst'
+    foreach                                 \ act0 sta-num-lst' sta-lst3' sta-num-lnk sta-num
+        list-get-first-item                 \ act0 sta-num-lst' sta-lst3' sta-num-lnk sta
+        #2 pick list-push-end-struct        \ act0 sta-num-lst' sta-lst3' sta-num-lnk
+    next-item
+                                            \ act0 sta-num-lst' sta-lst3'
+    cr ." states sorted: " dup .state-list cr
+    swap struct-list-deallocate             \ act0 sta-lst3'
+
+    \ Get possible regions, not are not defining regions.
+    [ ' regions-eq? ] literal           \ act0 sta-lst3' xt
+    #2 pick action-get-possible-regions \ act0 sta-lst3' xt pos-regs
+    #3 pick action-get-defining-regions \ act0 sta-lst3' xt pos-regs def-regs
+    list-difference-struct              \ act0 sta-lst3' non-def-regs'
+
+    dup list-is-empty?
+    if
+        list-deallocate
+        state-list-deallocate
+        drop
+        false
+        exit
+    then
+    cr ." non-def-regs: " dup .region-list cr
+
+    \ Check states against non-defining regions.
+    over                                \ act0 sta-lst3' non-def-regs' sta-lst3'
+    foreach                             \ act0 sta-lst3' non-def-regs' sta-lnk sta-x
+        \ Get non-defining regions the square is in.
+        dup                             \ act0 sta-lst3' non-def-regs' sta-lnk sta-x sta-x
+        #3 pick                         \ act0 sta-lst3' non-def-regs' sta-lnk sta-x sta-x non-def-regs'
+        region-list-state-in            \ act0 sta-lst3' non-def-regs' sta-lnk sta-x sta-regs'
+
+        \ Get square that matches the state.
+        over                            \ act0 sta-lst3' non-def-regs' sta-lnk sta-x sta-regs' sta-x
+        #6 pick                         \ act0 sta-lst3' non-def-regs' sta-lnk sta-x sta-regs' sta-x act0
+        action-find-square              \ act0 sta-lst3' non-def-regs' sta-lnk sta-x sta-regs', sqr-x t | f
+        invert abort" square not found?"
+
+        over                                    \ act0 sta-lst3' non-def-regs' sta-lnk sta-x sta-regs' sqr-x sta-regs'
+        foreach                                 \ act0 sta-lst3' non-def-regs' sta-lnk sta-x sta-regs' sqr-x sta-regs-lnk reg-x
+            #2 pick                             \ act0 sta-lst3' non-def-regs' sta-lnk sta-x sta-regs' sqr-x sta-regs-lnk reg-x sqr-x
+            #9 pick                             \ act0 sta-lst3' non-def-regs' sta-lnk sta-x sta-regs' sqr-x sta-regs-lnk reg-x sta-x act0
+            action-square-is-anchor-for-region? \ act0 sta-lst3' non-def-regs' sta-lnk sta-x sta-regs' sqr-x sta-regs-lnk char
+            [char] M =                          \ act0 sta-lst3' non-def-regs' sta-lnk sta-x sta-regs' sqr-x sta-regs-lnk bool
+            if
+                cr ." check sqr " #3 pick .state space ." and region " dup link-get-data .region cr
+            then
+        next-item
+                                        \ act0 sta-lst3' non-def-regs' sta-lnk sta-x sta-regs' sqr-x
+        drop                            \ act0 sta-lst3' non-def-regs' sta-lnk sta-x sta-regs'
+        region-list-deallocate          \ act0 sta-lst3' non-def-regs' sta-lnk sta-x
+        drop                            \ act0 sta-lst3' non-def-regs' sta-lnk
+    next-item
+                                        \ act0 sta-lst3' non-def-regs'
+
+    region-list-deallocate
+    state-list-deallocate
+    drop
+    false
+;
