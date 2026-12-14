@@ -1604,44 +1604,27 @@ action-groups-disp              cell+   constant action-function-disp           
     \ cr ." action-recalc-possible-regions: end: " .stack cr
 ;
 
-\ Return ~a + ~b regions from a pair list.
-: action-calc-possible-regions-from-dis-pairs ( pr-lst1 act0 -- reg-lst )
-    list-new                                \ pr-lst1 act0 def-regs
-    over action-get-num-bits                \ pr-lst1 act0 def-regs nb
-    region-max-x                            \ pr-lst1 act0 def-regs reg-max
-    over list-push-struct                   \ pr-lst1 act0 def-regs
-
-    rot                                     \ act0 def-regs pr-lst1
-
-    foreach                                 \ act0 def-regs pr-lnk regx
-        region-get-states                   \ act0 def-regs pr-lnk sta1 sta1
-        state-~a+~b                         \ act0 def-regs pr-lnk reg-lst'
-        dup                                 \ act0 def-regs pr-lnk reg-lst' reg-lst'
-        #3 pick                             \ act0 def-regs pr-lnk reg-lst' reg-lst' def-regs
-        region-list-intersections-nosubs    \ act0 def-regs pr-lnk reg-lst' def-regs2
-
-        \ Clean up.
-        swap region-list-deallocate         \ act0 def-regs pr-lnk def-regs2
-        rot region-list-deallocate          \ act0 pr-lnk def-regs2
-        swap                                \ act0 def-regs2 pr-lnk
-    next-item
-                                            \ act0 def-regs
-    nip                                     \ def-regs
-;
-
 \ Recalc possible regions, from adjacent, incmpatible pairs.
 : action-recalc-adj-pair-regions ( act0 -- )
     \ Check args.
     assert( tos is-action? )
 
     \ Calc new regions.
-    dup action-get-adj-pairs                    \ act0 pr-lst
-    over                                        \ act0 pr-lst act0
-    action-calc-possible-regions-from-dis-pairs \ act0 reg-lst
+    dup action-get-adj-pairs                                        \ act0 pr-lst
+    list-is-empty?                                                  \ act0 bool
+    if
+        dup action-get-max-region                                   \ act0 m-reg
+        list-new
+        tuck list-push-struct                                       \ act0 m-lst
+    else
+        dup action-get-nadj-pairs                                   \ act0 pr-lst
+        region-list-calc-possible-regions-from-incompatible-pairs   \ act0 adj-new'
+    then
+
     cr over .action-inst-ids space ." new adj regions: " dup .region-list cr
 
     \ Update regions.
-    swap                                        \ adj-new act0
+    swap                                                            \ adj-new' act0
     _action-update-adj-regions
 ;
 
@@ -1652,13 +1635,21 @@ action-groups-disp              cell+   constant action-function-disp           
     \ cr ." action-recalc-nadj-pair-regions: start: " cr
 
     \ Calc new regions.
-    dup action-get-nadj-pairs                   \ act0 pr-lst
-    over                                        \ act0 pr-lst act0
-    action-calc-possible-regions-from-dis-pairs \ act0 reg-lst
+    dup action-get-nadj-pairs                                       \ act0 pr-lst
+    list-is-empty?                                                  \ act0 bool
+    if
+        dup action-get-max-region                                   \ act0 m-reg
+        list-new
+        tuck list-push-struct                                       \ act0 m-lst
+    else
+        dup action-get-nadj-pairs                                   \ act0 pr-lst
+        region-list-calc-possible-regions-from-incompatible-pairs   \ act0 adj-new'
+    then
+
     cr over .action-inst-ids space ." new nadj regions: " dup .region-list cr
 
     \ Update regions.
-    swap                                        \ adj-new act0
+    swap                                                            \ adj-new' act0
     _action-update-nadj-regions
 ;
 
@@ -2684,7 +2675,7 @@ action-groups-disp              cell+   constant action-function-disp           
 : action-delete-excess-data ( act0 -- )
     \ Check arg.
     assert( tos is-action? )
-    cr ." action-delete-excess-data: start" cr
+    \ cr ." action-delete-excess-data: start" cr
 
     \ Check nadj pairs.
     dup action-get-nadj-pairs           \ act0 nadj-prs
@@ -2779,7 +2770,7 @@ action-groups-disp              cell+   constant action-function-disp           
         exit
     then
 
-    cr ." Squares to delete: " dup .struct-list cr
+    cr cr #2 pick .action-inst-ids space ." Squares to delete: " dup .struct-list cr
 
     \ Delete unneeded squares from groups.
     #2 pick                                         \ kep-stas' act0 all-stas' del-stas' act0
@@ -2803,7 +2794,7 @@ action-groups-disp              cell+   constant action-function-disp           
     action-get-adj-pairs                            \ kep-stas' act0 all-stas' del-stas' del-stas' adj-prs
     region-list-states-in                           \ kep-stas' act0 all-stas' del-stas', del-prs' t | f
     if
-        cr ." Adjacent, incompatible, pairs to delete: " dup .struct-list cr
+        cr #3 pick .action-inst-ids space ." Adjacent, incompatible, pairs to delete: " dup .struct-list cr
 
         dup                                         \ kep-stas' act0 all-stas' del-stas' del-prs' del-prs'
         foreach                                     \ kep-stas' act0 all-stas' del-stas' del-prs' del-lnk del-pr-x
@@ -3329,7 +3320,7 @@ action-groups-disp              cell+   constant action-function-disp           
         exit
     then
 
-    \ Check focrr dissimilar defining regions intersections.
+    \ Check for dissimilar defining regions intersections.
     2dup action-calc-resolve-uncertainty-needs  \ ret-lst cur-sta1 act0, ned-lst' t | f
     if
         dup                                     \ ret-lst cur-sta1 act0 ned-lst' ned-lst'
@@ -3388,7 +3379,7 @@ action-groups-disp              cell+   constant action-function-disp           
         else
             \ Make need.
             swap region-token swap  \ ret-lst cur-sta1 act0 nadj-lnk tkn sta-1
-            actneed-type-cls        \ ret-lst cur-sta1 act0 nadj-lnk tkn sta-1action-calc-possible-regions-from-dis-pairs typ
+            actneed-type-cls        \ ret-lst cur-sta1 act0 nadj-lnk tkn sta-1 typ
             #4 pick                 \ ret-lst cur-sta1 act0 nadj-lnk tkn sta-1 typ act0
             action-make-need-dis    \ ret-lst cur-sta1 act0 nadj-lnk actned
 
@@ -3410,7 +3401,7 @@ action-groups-disp              cell+   constant action-function-disp           
 
     \ Check non-adjacent dissimilar pairs for sample-between need.
     dup action-get-nadj-pairs       \ ret-lst cur-sta1 act0 nadj-lst
-    foreach                         \ ret-lst cur-sta1 act0 nadj-lnk regxaction-calc-possible-regions-from-dis-pairs
+    foreach                         \ ret-lst cur-sta1 act0 nadj-lnk regx
         dup #3 pick                 \ ret-lst cur-sta1 act0 nadj-lnk regx regx act0
         action-get-squares          \ ret-lst cur-sta1 act0 nadj-lnk regx regx sqr-lst
         square-list-in-region       \ ret-lst cur-sta1 act0 nadj-lnk regx, sqr-lst' t | f
@@ -3485,6 +3476,14 @@ action-groups-disp              cell+   constant action-function-disp           
     next-item
                                         \ ret-lst cur-sta1 act0
 
+    \ Get corner confirmation needs.
+    dup action-get-corner-clusters-needs            \ ret-lst cur-sta1 act0, ned-lst' t | f
+    if
+        dup #4 pick                                 \ ret-lst cur-sta1 act0 ned-lst' ned-lst' ret-lst
+        list-append-struct                          \ ret-lst cur-sta1 act0 ned-lst'
+        actneed-list-deallocate                     \ ret-lst cur-sta1 act0
+    then
+
     #2 pick list-is-not-empty?
     if
         true
@@ -3529,43 +3528,6 @@ action-groups-disp              cell+   constant action-function-disp           
         exit
     then
 
-    \ Get corner confirmation needs.
-    dup action-get-corner-clusters-needs            \ ret-lst cur-sta1 act0, ned-lst' t | f
-    if
-        dup #4 pick                                 \ ret-lst cur-sta1 act0 ned-lst' ned-lst' ret-lst
-        list-append-struct                          \ ret-lst cur-sta1 act0 ned-lst'
-        actneed-list-deallocate                     \ ret-lst cur-sta1 act0
-    then
-
-    #2 pick list-is-not-empty?
-    if
-        true
-        swap _action-set-delete-excess-data-flag    \ ret-lst cur-sta1
-        drop                                        \ ret-lst
-        true
-        exit
-    then
-
-    \ Check if defining regions cover everythitg.
-    dup action-get-max-region                       \ ret-lst cur-sta1 act0 reg-max
-    over action-region-covered-by-defining-regions? \ ret-lst cur-sta1 act0 bool
-    ifnot
-        dup action-discover-corner-needs            \ ret-lst cur-sta1 act0, ned' t | f
-        if
-            #3 pick                                 \ ret-lst cur-sta1 act0 ned' ret-lst
-            list-push-struct                        \ ret-lst cur-sta1 act0
-        then
-    then
-
-    #2 pick list-is-not-empty?
-    if
-        true
-        swap _action-set-delete-excess-data-flag    \ ret-lst cur-sta1
-        drop                                        \ ret-lst
-        true
-        exit
-    then
-
     \ Check if defining regions cover everythitg.
     dup action-get-max-region                       \ ret-lst cur-sta1 act0 reg-max
     over action-region-covered-by-defining-regions? \ ret-lst cur-sta1 act0 bool
@@ -3589,9 +3551,19 @@ action-groups-disp              cell+   constant action-function-disp           
             true
         then
     else
-        2drop
-        list-deallocate
-        false
+        dup action-discover-corner-needs            \ ret-lst cur-sta1 act0, ned' t | f
+        if
+            #3 pick                                     \ ret-lst cur-sta1 act0 ned' ret-lst
+            list-push-struct                            \ ret-lst cur-sta1 act0
+            true                                        \ ret-lst cur-sta1 act0 bool
+            swap _action-set-delete-excess-data-flag    \ ret-lst cur-sta1
+            drop                                        \ ret-lst
+            true
+        else
+            2drop
+            list-deallocate
+            false
+        then
     then
 ;
 

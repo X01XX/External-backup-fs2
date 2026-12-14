@@ -1418,7 +1418,6 @@
 : region-list-calc-possible-regions-from-incompatible-pairs ( pr-lst1 -- reg-lst )
     \ Check args.
     assert( tos is-region-list? )
-    assert( tos list-is-not-empty? )
 
     dup list-get-first-item                 \ pr-lst1 regx
     region-get-num-bits                     \ pr-lst1 nb
