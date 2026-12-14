@@ -1857,8 +1857,6 @@ action-groups-disp              cell+   constant action-function-disp           
         dup action-recalc-nadj-pair-regions     \ sqr1 act0
     then
 
-   \  action-incompatible-pairs-changed           \ sqr1
-
     \ Return.
     2drop
     true
@@ -2762,9 +2760,9 @@ action-groups-disp              cell+   constant action-function-disp           
                                                     \ kep-stas' act0
     then
 
-    cr ." states to keep: " over .struct-list cr
+    \ cr ." states to keep: " over .struct-list cr
 
-    \ Get states to not keep.
+    \ Get states to delete.
     dup action-get-squares                          \ kep-stas' act0 sqr-lst
     square-list-states                              \ kep-stas' act0 all-stas'
     [ ' states-eq? ] literal                        \ kep-stas' act0 all-stas' xt
@@ -2781,10 +2779,9 @@ action-groups-disp              cell+   constant action-function-disp           
         exit
     then
 
-    cr ." states to delete: " dup .struct-list cr
+    cr ." Squares to delete: " dup .struct-list cr
 
     \ Delete unneeded squares from groups.
-
     #2 pick                                         \ kep-stas' act0 all-stas' del-stas' act0
     action-get-groups                               \ kep-stas' act0 all-stas' del-stas' grp-lst
     foreach                                         \ kep-stas' act0 all-stas' del-stas' grp-lnk grp-x
@@ -2806,7 +2803,7 @@ action-groups-disp              cell+   constant action-function-disp           
     action-get-adj-pairs                            \ kep-stas' act0 all-stas' del-stas' del-stas' adj-prs
     region-list-states-in                           \ kep-stas' act0 all-stas' del-stas', del-prs' t | f
     if
-        cr ." pairs to delete: " dup .struct-list cr
+        cr ." Adjacent, incompatible, pairs to delete: " dup .struct-list cr
 
         dup                                         \ kep-stas' act0 all-stas' del-stas' del-prs' del-prs'
         foreach                                     \ kep-stas' act0 all-stas' del-stas' del-prs' del-lnk del-pr-x
@@ -2819,47 +2816,11 @@ action-groups-disp              cell+   constant action-function-disp           
         #2 pick action-recalc-nadj-pair-regions     \ kep-stas' act0 all-stas' del-stas'
     then
 
+    \ Clean up, return.
     state-list-deallocate
     state-list-deallocate
     drop
     state-list-deallocate
-;
-
-\ Given a group, look for adjacent, incompatible, groups.
-: ?_action-discover-corner-needs2 ( grp1 act0 -- )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-group? )
-
-    cr ." check group " over group-get-region .region space ." against"
-    dup action-get-groups               \ grp1 act0 grp-lst
-    foreach                             \ grp1 act0 grp-lnk grp-y
-        \ Check if group-y is the same as group-x.
-        #3 pick =                       \ grp1 act0 grp-lnk bool
-        ifnot
-            dup link-get-data           \ grp1 act0 grp-lnk grp-y
-            \ Check if group is adjcent
-            #3 pick                     \ grp1 act0 grp-lnk grp-y grp-x
-            groups-adjacent?            \ grp1 act0 grp-lnk bool
-            if
-                dup link-get-data       \ grp1 act0 grp-lnk grp-y
-                dup group-get-region space .region
-
-                group-get-squares       \ grp1 act0 grp-lnk sqrs-y
-                #3 pick                 \ grp1 act0 grp-lnk sqrs-y grp-x
-                group-get-squares       \ grp1 act0 grp-lnk sqrs-y sqrs-x
-                square-lists-union-ok?  \ grp1 act0 grp-lnk bool
-                if
-                    space ." C"
-                else
-                    space ." I"
-                then
-            then
-        then
-    next-item
-    cr
-                                        \ grp1 act0
-    2drop
 ;
 
 \ Return an corner discovery need.
@@ -2889,145 +2850,6 @@ action-groups-disp              cell+   constant action-function-disp           
 
     actneed-new                             \ ned
 ;
-
-\ Given a group, look for adjacent, incompatible pairs, with different bit masks,
-\ that add up to the group region edge mask.
-: _action-discover-corner-needs2 ( grp1 act0 -- ned-lst t | f )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-group? )
-
-    \ cr ." check group " over group-get-region .region
-
-    \ Get adjacent pairs that intersect the region.
-    over group-get-region           \ grp1 act0 g-reg
-    over action-get-adj-pairs       \ grp1 act0 g-reg adj-lst
-    region-list-all-intersections   \ grp1 act0, ints' t | f
-    ifnot
-        cr
-        2drop
-        false
-        exit
-    then
-
-    \ space ." pairs: " dup .region-list
-
-    \ Check that the number of adj pairs in GE the number of region edges.
-    #2 pick group-get-region        \ grp1 act0 ints' g-reg
-    region-edge-mask                \ grp1 act0 ints' g-edg-msk'
-    dup mask-num-bits-set           \ grp1 act0 ints' g-edg-msk' nb
-    #2 pick list-get-length         \ grp1 act0 ints' g-edg-msk' nb len
-    <                               \ grp1 act0 ints' g-edg-msk' bool
-    if
-        mask-deallocate
-        region-list-deallocate
-        2drop
-        false
-        exit
-    then
-
-    \ Check if all region edges are defined by adjacent pairs.
-    over region-list-agg-x-mask     \ grp1 act0 ints' g-edg-msk' ag-x-msk'
-    2dup masks-eq?                  \ grp1 act0 ints' g-edg-msk' ag-x-msk' bool
-    ifnot
-        mask-deallocate
-        mask-deallocate
-        region-list-deallocate
-        2drop
-        false
-        exit
-    then
-
-    \ Generate a list of single bit edge positions.
-    mask-deallocate                 \ grp1 act0 ints' g-edg-msk'
-    dup mask-split                  \ grp1 act0 ints' g-edg-msk' edg-msks'
-    swap mask-deallocate            \ grp1 act0 ints' edg-msks'
-
-    \ Get a state from the adjacent pairs, that is in the region, it can be an anchor.
-    over list-get-first-item        \ grp1 act0 ints' edg-msks' adj-reg
-    dup region-get-state-0          \ grp1 act0 ints' edg-msks' adj-reg sta-0
-    #5 pick group-get-region        \ grp1 act0 ints' edg-msks' adj-reg sta-0 g-reg
-    region-superset-of-state?       \ grp1 act0 ints' edg-msks' adj-reg bool
-    if
-        region-get-state-0          \ grp1 act0 ints' edg-msks' anc-sta
-    else
-        region-get-state-1          \ grp1 act0 ints' edg-msks' anc-sta
-    then
-
-    \ Init need-list.
-    list-new                        \ grp1 act0 ints' edg-msks' anc-sta ned-lst'
-
-    \ Make needs.
-    #2 pick                         \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks'
-    foreach                         \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk msk-x
-        \ Calc target state, adjacent to the anchor state, outside of the region.
-        #3 pick                     \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk msk-x anc-sta
-        state-xor-mask              \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta'
-
-        \ If there does not exist a pnc square for the state, make a need.
-        dup                         \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta' targ-sta'
-        #7 pick                     \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta' targ-sta' act0
-        action-find-square          \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta', sqr t | f
-        if
-            square-get-pnc          \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta' bool
-        else
-            false                   \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta' bool
-        then
-
-        if
-                                    \ pnc square found.
-            state-deallocate        \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk
-        else
-            \ Make need.
-            #3 pick                     \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta' anc-sta
-            #8 pick group-get-region    \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta' anc-sta g-reg
-            #8 pick                     \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk targ-sta' anc-sta g-reg act0
-            action-make-need-dc         \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk ned'
-
-            \ Store need.
-            #2 pick list-push-struct    \ grp1 act0 ints' edg-msks' anc-sta ned-lst' edg-msks-lnk
-        then
-    next-item
-                                    \ grp1 act0 ints' edg-msks' anc-sta ned-lst'
-    nip                             \ grp1 act0 ints' edg-msks' ned-lst'
-    swap mask-list-deallocate       \ grp1 act0 ints' ned-lst'
-    swap region-list-deallocate     \ grp1 act0 ned-lst'
-    nip nip                         \ ned-lst'
-    true
-;
-
-: action-discover-corner-needs ( act0 -- ned-lst t | f )
-    \ Check arg.
-    assert( tos is-action? )
-    \ cr dup .action-inst-ids space ." action-discover-corner-needs" cr
-
-    \ Init return list.
-    list-new swap                           \ ret-lst act0
-
-    dup action-get-defining-regions         \ ret-lst act0 def-regs
-    over action-get-groups                  \ ret-lst act0 def-regs grp-lst
-    foreach                                 \ ret-lst act0 def-regs grp-lnk grp-x
-        \ Check if group region is in the defined regions list.
-        group-get-region                    \ ret-lst act0 def-regs grp-lnk reg-x
-        #2 pick                             \ ret-lst act0 def-regs grp-lnk reg-x def-regs
-        region-list-member?                 \ ret-lst act0 def-regs grp-lnk bool
-        ifnot
-            dup link-get-data               \ ret-lst act0 def-regs grp-lnk grp-x
-            #3 pick                         \ ret-lst act0 def-regs grp-lnk grp-x act0
-            _action-discover-corner-needs2  \ ret-lst act0 def-regs grp-lnk, ned-lst' t | f
-            if
-                dup                         \ ret-lst act0 def-regs grp-lnk ned-lst' ned-lst'
-                #5 pick                     \ ret-lst act0 def-regs grp-lnk ned-lst' ned-lst' ret-lst
-                list-append-struct          \ ret-lst act0 def-regs grp-lnk ned-lst'
-                actneed-list-deallocate     \ ret-lst act0 def-regs grp-lnk
-            then
-        then
-    next-item
-                                            \ ret-lst act0 def-regs
-    2drop
-    check-list-return
-;
-
 
 \ Return true if there are any compatible squares,
 \ adjacent to a square, external to a region ( atsetr ), the square is in.
@@ -3157,77 +2979,6 @@ action-groups-disp              cell+   constant action-function-disp           
     then
 ;
 
-\ Return a list of incompatible square states,
-\ adjacent to a square, external to a region ( atsetr ), the square is in.
-: action-find-atsetr-incompatible-states ( reg2 sqr1 act0 -- sta-lst t | f )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-square? )
-    assert( 3os is-region? )
-    assert( over square-get-state #3 pick region-superset-of-state? )
-
-    \ Get masks for each edge bit position.
-    #2 pick region-edge-mask        \ reg2 sqr1 act0 edg-msk'
-    dup mask-is-zero?               \ reg2 sqr1 act0 edg-msk' bool
-    if
-        mask-deallocate             \ reg2 sqr1 act0
-        2drop drop
-        0
-        exit
-    then
-
-    dup mask-split                  \ reg2 sqr1 act0 edg-msk' edg-bt-msks'
-    swap mask-deallocate            \ reg2 sqr1 act0 edg-bt-msks'
-
-    dup                             \ reg2 sqr1 act0 edg-bt-msks' edg-bt-msks'
-
-    \ Init return state list.
-    list-new swap                   \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msks'
-
-    foreach                         \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk msk-x
-        \ Calc adjacent, external, state.
-        #5 pick square-get-state    \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk msk-x sta-1
-        state-xor-mask              \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk ext-sta'
-        dup                         \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk ext-sta' ext-sta'
-        #5 pick action-find-square  \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk ext-sta', ext-sqr t | f
-        if
-            #6 pick squares-compatible? \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk ext-sta' char
-            [char] F =                  \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk exn-sta' bool
-            if
-                \ Save state.
-                #2 pick                 \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk exn-sta' sta-lst
-                list-push-struct        \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk
-            else
-                state-deallocate        \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk
-            then
-        else
-            state-deallocate        \ reg2 sqr1 act0 edg-bt-msks' sta-lst edg-bt-msk-lnk
-        then
-    next-item
-                                    \ reg2 sqr1 act0 edg-bt-msks' sta-lst
-    swap mask-list-deallocate       \ reg2 sqr1 act0 sta-lst
-    2nip nip
-    true
-;
-
-\ Return the number of incompatible squares
-\ adjacent to a square, external to a region ( atsetr ), the square is in.
-: action-num-atsetr-incompatible-states ( reg2 sqr1 act0 -- u )
-    \ Check args.
-    assert( tos is-action? )
-    assert( nos is-square? )
-    assert( 3os is-region? )
-    assert( over square-get-state #3 pick region-superset-of-state? )
-
-    action-find-atsetr-incompatible-states  \ sta-lst' t | f
-    if
-        dup list-get-length             \ sta-lst' len
-        swap state-list-deallocate
-    else
-        0
-    then
-;
-
 \ Return a more-samples-needed ( msn ) square state,
 \ adjacent to a square, external to a region ( atsetr ), the square is in.
 : action-find-atsetr-msn-state ( reg2 sqr1 act0 -- sta t | f )
@@ -3345,8 +3096,8 @@ action-groups-disp              cell+   constant action-function-disp           
     >
 ;
 
-\ Return a need, to discover an anchor among non-defining regions.
-: action-discover-anchor-needs ( act0 -- ned t | f )
+\ Return a need, to discover a corner among non-defining regions.
+: action-discover-corner-needs ( act0 -- ned t | f )
     \ Check arg.
     assert( tos is-action? )
 
@@ -3799,7 +3550,7 @@ action-groups-disp              cell+   constant action-function-disp           
     dup action-get-max-region                       \ ret-lst cur-sta1 act0 reg-max
     over action-region-covered-by-defining-regions? \ ret-lst cur-sta1 act0 bool
     ifnot
-        dup action-discover-anchor-needs            \ ret-lst cur-sta1 act0, ned' t | f
+        dup action-discover-corner-needs            \ ret-lst cur-sta1 act0, ned' t | f
         if
             #3 pick                                 \ ret-lst cur-sta1 act0 ned' ret-lst
             list-push-struct                        \ ret-lst cur-sta1 act0

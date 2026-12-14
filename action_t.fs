@@ -557,105 +557,6 @@
     cr ." action-test-calc-minimum-corner-clusters - Ok"
 ;
 
-: action-test-discover-corner-needs
-    \ Init action.
-    [ ' noop ] literal
-    s" rXXXX 0" string-to-stack-a
-    action-new                              \ act
-
-    \ Add 1->1
-    s" s0001->s0001" sample-from-string-a   \ act smpl
-    over                                    \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    action-add-sample drop                  \ act
-
-    \ Add 4->4
-    s" s0100->s0100" sample-from-string-a   \ act smpl
-    over                                    \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    action-add-sample drop                  \ act
-
-    \ Add 3->C
-    s" s0011->s1100" sample-from-string-a   \ act smpl
-    over                                    \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    action-add-sample drop                  \ act
-
-    \ Add C->3
-    s" s1100->s0011" sample-from-string-a   \ act smpl
-    over                                    \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    action-add-sample drop                  \ act
-
-    \ Add E->1
-    s" s1110->s0001" sample-from-string-a   \ act smpl
-    over                                    \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    action-add-sample drop                  \ act
-
-    \ Add B->4
-    s" s1011->s0100" sample-from-string-a   \ act smpl
-    over                                    \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    action-add-sample drop                  \ act
-
-    cr dup .action cr
-
-    dup action-discover-corner-needs        \ act, ned-lst' t | f
-    if
-        cr s" needs: " #2 pick .struct-list-prefix cr
-        dup list-get-length 1 <> abort" not one need?"
-
-        s" s1001" state-from-string-a       \ act ned-lst' sta-9'
-        2dup swap                           \ act ned-lst' sta-9' sta-9' ned-lst'
-        actneed-type-dc swap                \ act ned-lst' sta-9' sta-9' typ ned-lst'
-        actneed-list-contains               \ act ned-lst' sta-9' bool
-        ifnot cr ." expected need not found?" cr abort then
-
-        state-deallocate
-        actneed-list-deallocate
-    else
-        cr ." No needs?" cr abort
-    then
-
-    \ Add 9->6
-    s" s1001->s0110" sample-from-string-a   \ act smpl
-    over                                    \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    2dup action-add-sample drop             \ act smpl act
-    action-add-sample drop                  \ act
-
-    cr dup .action cr
-
-    \ Test.
-    dup action-get-corner-clusters          \ act crn-clstrs
-    dup list-get-length 1 <> abort" not one corner cluster?"
-
-    list-get-first-item                     \ act crn-clstr
-    list-get-length #3 <> abort" not three corners?"
-
-    \ Deallocate.
-    action-deallocate
-
-    \ Check for memory leaks.
-    check-project-deallocated
-
-    cr ." action-test-discover-corner-needs - Ok"
-;
-
 : action-test-anchor-checks
     \ Init action.
     [ ' noop ] literal
@@ -788,20 +689,6 @@
     invert abort" square 5 not found?"
     swap state-deallocate                   \ act reg sqr5
 
-    \ Test action-atsetr-incompatible-states
-    2dup #4 pick                            \ act reg sqr5 reg sqr5 act
-    action-find-atsetr-incompatible-states  \ act reg sqr5, sta-lst t | f
-    invert abort" No atsetr incompat states?"
-    cr ." asetr incompatible square states: " dup .state-list cr
-    dup list-get-length 1 <> abort" atsetr incompat state list length ne 1?"
-    s" s0001" state-from-string-a           \ act reg sqr5 sta-lst sta1
-    [ ' states-eq? ] literal                \ act reg sqr5 sta-lst sta1 xt
-    over #3 pick                            \ act reg sqr5 sta-lst sta1 xt sta1 sta-lst
-    list-member?                            \ act reg sqr5 sta-lst sta1 bool
-    invert abort" astetr incompat state ne s0001?"
-    state-deallocate                        \ act reg sqr5 sta-lst
-    state-list-deallocate                   \ act reg sqr5
-
     \ Test action-atsetr-msn-state.
     2dup #4 pick                            \ act reg sqr5 reg sqr5 act
     action-find-atsetr-msn-state            \ act reg sqr5, sta t | f
@@ -835,7 +722,7 @@
     cr ." action-test-atsetr-functions - Ok"
 ;
 
-: action-test-discover-anchor-needs
+: action-test-discover-corner-needs
     \ Init action.
     [ ' noop ] literal
     s" rXXXX 0" string-to-stack-a
@@ -883,7 +770,7 @@
 
     cr dup .action cr
 
-    dup action-discover-anchor-needs        \ act, ned t | f
+    dup action-discover-corner-needs        \ act, ned t | f
 
     if
         cr ." Need: " dup .actneed cr
@@ -898,7 +785,7 @@
     \ Check for memory leaks.
     check-project-deallocated
 
-    cr ." action-test-discover-anchor-needs - Ok"
+    cr ." action-test-discover-corner-needs - Ok"
 ;
 
 : action-tests
