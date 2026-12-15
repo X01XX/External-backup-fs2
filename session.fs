@@ -38,10 +38,12 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
 
 \ Check if tos is an allocated session.
 : is-session? ( addr -- bool )
+    \ Check arg type.
     dup session-mma mma-is-item?    \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        session-struct-id =         \ bool
+        0<>                         \ bool
     else
         drop
         false                       \ f
@@ -428,7 +430,7 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
 ;
 
 : session-deallocate ( sess0 -- ) \ Deallocate a session.
-    \ Check arg.
+    \ Check for use after deallocation.
     assert( tos is-session? )
 
     \ Clear fields.
@@ -711,7 +713,7 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
         exit
     then
 
-    planstep-list-deallocate                              \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst'
+    planstep-list-deallocate                              \ gstac2 fssession.fs:1893:tac1 avd-lst ex-lm sess0 opt-lst'
     actionstep-list-deallocate                            \ gstac2 fstac1 avd-lst ex-lm sess0
     2drop 2drop drop
     false

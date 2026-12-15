@@ -20,10 +20,12 @@ actionstep-to-disp        cell+   constant actionstep-alt-to-disp   \ Possible a
 
 \ Check if tos is an allocated actionstep.
 : is-actionstep? ( tos -- flag )
+    \ Check acg type.
     dup actionstep-mma mma-is-item? \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        actionstep-struct-id =      \ bool
+        0<>                     \ bool
     else
         drop
         false                   \ f
@@ -137,7 +139,7 @@ actionstep-to-disp        cell+   constant actionstep-alt-to-disp   \ Possible a
 
 \ Deallocate a actionstep.
 : actionstep-deallocate ( actstp0 -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-actionstep? )
 
     dup struct-get-use-count      \ actstp0 count

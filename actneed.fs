@@ -40,10 +40,12 @@ actneed-target-disp    cell+   constant actneed-info-disp       \ Zero, or a Tok
 
 \ Check if tos is an allocated actneed.
 : is-actneed? ( tos -- bool )
+    \ Chegk arg type.
     dup actneed-mma mma-is-item?    \ tos bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        actneed-struct-id =         \ bool
+        0<>                         \ bool
     else
         drop
         false
@@ -152,7 +154,7 @@ actneed-target-disp    cell+   constant actneed-info-disp       \ Zero, or a Tok
     assert( nos is-valid-inst-id? )
     assert( 3os is-actneed-type? )
     assert( 4os is-state? )
-    assert( 5os 0= if true else 5os sb-token? then )
+    assert( 5os 0= if true else 5os is-token? then )
 
     \ Allocate instance.
     actneed-struct-id actneed-mma
@@ -218,7 +220,7 @@ actneed-target-disp    cell+   constant actneed-info-disp       \ Zero, or a Tok
 
 \ Deallocate a need.
 : actneed-deallocate ( actned0 -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-actneed? )
 
     dup struct-get-use-count      \ ned0 count
@@ -238,7 +240,7 @@ actneed-target-disp    cell+   constant actneed-info-disp       \ Zero, or a Tok
 
 \ Return true if a satte satisfies a need.
 : actneed-satisfied-by? ( sta1 actned0 -- bool )
-    \ Check arg.
+    \ Check args.
     assert( tos is-actneed? )
     assert( nos is-state? )
 

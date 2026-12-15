@@ -35,10 +35,12 @@ sesneed-target-disp cell+   constant sesneed-actneed-disp   \ Zero, or an ActNee
 
 \ Check if tos is an allocated sesneed.
 : is-sesneed? ( tos -- bool )
+    \ Check type.
     dup sesneed-mma mma-is-item?    \ tos bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        sesneed-struct-id =         \ bool
+        0<>                         \ bool
     else
         drop
         false
@@ -142,7 +144,7 @@ sesneed-target-disp cell+   constant sesneed-actneed-disp   \ Zero, or an ActNee
 
 \ Deallocate a sesneed.
 : sesneed-deallocate ( ned0 -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-sesneed? )
 
     dup struct-get-use-count      \ ned0 count

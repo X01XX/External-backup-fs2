@@ -18,7 +18,7 @@
 
     list-get-links      \ tos-lnk
     link-get-data       \ data
-    sb-token?           \ bool
+    is-token?           \ bool
 ;
 
 \ Deallocate a token list.

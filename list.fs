@@ -50,10 +50,12 @@ list-header-disp    cell+   constant list-links-disp
 
 \ Check if tos is an allocated list.
 : is-list? ( tos -- flag )
+    \ Check arg type.
     dup list-mma mma-is-item?   \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        list-struct-id =        \ bool
+        0<>                     \ bool
     else
         drop
         false                   \ f
@@ -83,7 +85,7 @@ list-header-disp    cell+   constant list-links-disp
     list-links-disp + @
 ;
 
-\ Make simple loops, with next word, using less typing.
+\ Make simple loops, with next-item word, using less typing.
 : foreach ( list -- next-link | end loop ) postpone list-get-links postpone begin postpone ?dup postpone while postpone dup postpone link-get-data ; immediate
 
 \ Set list links, use only in this file.
@@ -615,7 +617,7 @@ list-header-disp    cell+   constant list-links-disp
 \ dup struct-get-use-count #2 < if [ ' <struct-name>-deallocate ] literal over list-apply then
 \
 : list-deallocate ( lst0 -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-list? )
 
     dup struct-get-use-count        \ lst0 uc

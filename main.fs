@@ -12,20 +12,20 @@
 \ Sample    Action  Session Domain  ActNeed
 \ 23719,    29717,  31319,  31379,  19717
 \
-\ Group     RegionCorr  Mask*   State*
+\ Group     RegionCorr  Mask    State
 \ 43717,    47317       61719   61717
 \
 \ Corner  StructInfo Path
 \ 53719,  53731      53197
 \
-\ Token StateCorr*  MaskcCorr
+\ Token StateCorr   MaskcCorr
 \ 59797 61979       53717
 \
-\ Plan  ActionStep* PlanStep
+\ Plan  ActionStep  PlanStep
 \ 37379 61379       37171
 \
-\ Integer ( Rate in fs1 )   SesNeed
-\ 41719                     23173
+\ Integer   SesNeed
+\ 41719     23173
 \
 \ CornerTemplate    DefRegCTs
 \ 17317             41737

@@ -22,10 +22,12 @@ state-header-disp cell+   constant state-number-disp
 
 \ Check if tos is an allocated state.
 : is-state? ( tos -- flag )
+    \ Check arg type.
     dup state-mma mma-is-item? \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        state-struct-id =      \ bool
+        0<>                     \ bool
     else
         drop
         false                   \ f
@@ -160,7 +162,7 @@ state-header-disp cell+   constant state-number-disp
 
 \ Deallocate a state.
 : state-deallocate ( sta -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-state? )
 
     dup struct-get-use-count    \ sta count

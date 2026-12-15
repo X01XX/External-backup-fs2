@@ -219,11 +219,8 @@
 
         \ Check next squares.
         over link-get-next                  \ mpn inc-lst sqr-lnk bool1 nxt-lnk
-        begin
-            ?dup
-        while
+        foreach-link                        \ mpn inc-lst sqr-lnk bool1 nxt-lnk sqr2
             \ Check if loop 2 square pn is equal to the base pn.
-            dup link-get-data               \ mpn inc-lst sqr-lnk bool1 nxt-lnk sqr2
             square-get-pn                   \ mpn inc-lst sqr-lnk bool1 nxt-lnk pn2
             #5 pick                         \ mpn inc-lst sqr-lnk bool1 nxt-lnk pn2 mpn
             =                               \ mpn inc-lst sqr-lnk bool1 nxt-lnk bool2
@@ -412,11 +409,8 @@
 
         \ Check next squares.
         over link-get-next                      \ mpn inc-lst sqr-lst0 sqr-lnk bool1 nxt-lnk
-        begin
-            ?dup
-        while
+        foreach-link                            \ mpn inc-lst sqr-lst0 sqr-lnk bool1 nxt-lnk sqr2
             \ Check if loop 2 square pn is equal to the base pn.
-            dup link-get-data                   \ mpn inc-lst sqr-lst0 sqr-lnk bool1 nxt-lnk sqr2
             square-get-pn                       \ mpn inc-lst sqr-lst0 sqr-lnk bool1 nxt-lnk pn2
             #6 pick                             \ mpn inc-lst sqr-lst0 sqr-lnk bool1 nxt-lnk pn2 mpn
             =                                   \ mpn inc-lst sqr-lst0 sqr-lnk bool1 nxt-lnk bool2
@@ -469,9 +463,7 @@
                     then
                 then
             then
-
-            link-get-next
-        repeat
+        next-item
                                                 \ mpn inc-lst sqr-lst0 sqr-lnk bool1
         drop                                    \ mpn inc-lst sqr-lst0 sqr-lnk
     next-item
@@ -586,11 +578,7 @@
 
         \ Check next squares.
         over link-get-next              \ mpn sqr-lnk bool1 nxt-lnk
-        begin
-            ?dup
-        while
-            \ Check if loop 2 square pn is equal to the base pn.
-            dup link-get-data           \ mpn sqr-lnk bool1 nxt-lnk sqr2
+        foreach-link                    \ mpn sqr-lnk bool1 nxt-lnk sqr2
             square-get-pn               \ mpn sqr-lnk bool1 nxt-lnk pn2
             #4 pick                     \ mpn sqr-lnk bool1 nxt-lnk pn2 mpn
             =                           \ mpn sqr-lnk bool1 nxt-lnk bool2
@@ -612,9 +600,7 @@
                    exit
                 then
             then
-
-            link-get-next
-        repeat
+        next-item
                                         \ mpn sqr-lnk bool1
         drop                            \ mpn sqr-lnk
     next-item

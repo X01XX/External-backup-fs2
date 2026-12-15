@@ -24,10 +24,12 @@ statecorr-header-disp    cell+      constant statecorr-list-disp   \ State list 
 
 \ Check if tos is an allocated statecorr.
 : is-statecorr? ( tos -- bool )
+    \ Check arg type.
     dup statecorr-mma mma-is-item?  \ tos bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        statecorr-struct-id =       \ bool
+        0<>                         \ bool
     else
         drop
         false                       \ f
@@ -94,7 +96,7 @@ statecorr-header-disp    cell+      constant statecorr-list-disp   \ State list 
 
 \ Deallocate the given stac, if its use count is 1 or 0.
 : statecorr-deallocate ( stac0 -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-statecorr? )
 
     dup struct-get-use-count            \ stac0 count

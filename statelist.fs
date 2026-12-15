@@ -120,67 +120,6 @@
     invert abort" Invalid state-list?"
 ;
 
-\ Return the Boolean OR of all states, in a non-empty state-list.
-: state-list-or-items ( sta-lst0 -- sta )
-    \ Check args.
-    assert( tos is-state-list? )
-    assert( dup list-get-length 0> )
-
-    list-get-links          \ lnk
-    dup link-get-data       \ lnk stax'
-    state-copy swap         \ stax' lnk
-    link-get-next           \ stax' lnk-nxt
-
-    begin
-        ?dup
-    while
-        dup link-get-data   \ stax' lnk stay
-        rot tuck            \ lnk stax' stay stax'
-        state-or            \ lnk stax' staz'
-        swap                \ lnk staz' stax'
-        state-deallocate    \ lnk staz'
-        swap                \ staz' lnk
-
-        link-get-next
-    repeat
-;
-
-\ Return the Boolean AND of all states, in a non-empty state-list.
-: state-list-and-items ( sta-lst0 -- sta )
-    \ Check args.
-    assert( tos is-state-list? )
-    assert( dup list-get-length 0> )
-
-    list-get-links          \ lnk
-    dup link-get-data       \ lnk stax'
-    state-copy swap         \ stax' lnk
-    link-get-next           \ stax' lnk-nxt
-
-    begin
-        ?dup
-    while
-        dup link-get-data   \ stax' lnk stay
-        rot tuck            \ lnk stax' stay stax'
-        state-and           \ lnk stax' staz'
-        swap                \ lnk staz' stax'
-        state-deallocate    \ lnk staz'
-        swap                \ staz' lnk
-
-        link-get-next
-    repeat
-;
-
-\ Return a region that holnds all states in a given, non-empty, state-list.
-: state-list-region ( sta-lst0 -- reg )
-    \ Check args.
-    assert( tos is-state-list? )
-    assert( dup list-get-length 0> )
-
-    dup state-list-or-items     \ sta-lst0 sta-max-1s
-    swap state-list-and-items   \ sta-max-1s sta-max-0s
-    region-new                  \ reg
-;
-
 \ Return true if two state-lists are equal.
 : state-lists-eq? ( sta-lst1 sta-lst0 -- bool )
     \ Check args.
@@ -245,16 +184,10 @@
     assert( nos is-state-list? )
 
     swap                    \ lst0 lst1
-    list-get-links          \ lst0 link
-    begin
-        ?dup
-    while
-        dup link-get-data   \ lst0 link regx
+    foreach                 \ lst0 link regx
         #2 pick             \ lst0 link regx lst0
         list-push-struct    \ lst0 link
-
-        link-get-next
-    repeat
+    next-item
                             \ lst0
     drop
 ;
@@ -336,11 +269,7 @@
     assert( nos is-state-list? )
 
     swap                        \  sta-lst0 sta-lst1
-    list-get-links              \  sta-lst0 sta-lnk1
-    begin
-        ?dup
-    while
-        dup link-get-data       \  sta-lst0 sta-lnk1 stax
+    foreach                     \  sta-lst0 sta-lnk1 stax
         #2 pick                 \  sta-lst0 sta-lnk1 stax sta-lst0
         state-list-state-in?    \  sta-lst0 sta-lnk1 bool
         ifnot
@@ -348,46 +277,9 @@
             #2 pick                 \  sta-lst0 sta-lnk1 stax sta-lst0
             list-push-end-struct    \  sta-lst0 sta-lnk1 bool
         then
-
-        link-get-next
-    repeat
+    next-item
                                 \  sta-lst0
     drop
-;
-
-\ Return a list of adjacent pair regions from a state list.
-: state-list-to-pair-list ( sta-lst0 -- pr-lst )
-    \ Check arg.
-    assert( tos is-state-list? )
-
-    \ Itit return list.
-    list-new swap                   \ pr-lst sta-lst0
-
-    foreach                         \ pr-lst sta-lnk sta-x
-
-        over link-get-next          \ pr-lst sta-lnk sta-x sta-lnk-nxt
-        begin
-            ?dup
-        while
-            dup link-get-data       \ pr-lst sta-lnk sta-x sta-lnk-nxt sta-n
-            #2 pick                 \ pr-lst sta-lnk sta-x sta-lnk-nxt sta-n sta-x
-            states-adjacent?        \ pr-lst sta-lnk sta-x sta-lnk-nxt bool
-            if
-                \ Make region.
-                dup link-get-data       \ pr-lst sta-lnk sta-x sta-lnk-nxt sta-n
-                #2 pick                 \ pr-lst sta-lnk sta-x sta-lnk-nxt sta-n sta-x
-                region-new-xt execute   \ pr-lst sta-lnk sta-x sta-lnk-nxt reg-x
-
-                \ Store region.
-                #4 pick                 \ pr-lst sta-lnk sta-x sta-lnk-nxt reg-x pr-lst
-                list-push-struct        \ pr-lst sta-lnk sta-x sta-lnk-nxt
-            then
-
-            link-get-next
-        repeat
-
-        drop                    \ pr-lst sta-lnk
-    next-item
 ;
 
 \ Calc a list of (state (regions-state-in)).

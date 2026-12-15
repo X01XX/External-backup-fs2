@@ -26,10 +26,12 @@ sample-initial-disp cell+   constant sample-result-disp     \ Result state.
 
 \ Check if tos is an allocated sample.
 : is-sample? ( tos -- flag )
+    \ Check type.
     dup sample-mma mma-is-item? \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        sample-struct-id =      \ bool
+        0<>                     \ bool
     else
         drop
         false                   \ f
@@ -114,7 +116,7 @@ sample-initial-disp cell+   constant sample-result-disp     \ Result state.
 
 \ Deallocate a sample.
 : sample-deallocate ( smpl0 -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-sample? )
 
     dup struct-get-use-count      \ smp0 count

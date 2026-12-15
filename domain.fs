@@ -25,10 +25,12 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
 
 \ Check if tos is an allocated domain.
 : is-domain? ( addr -- bool )
+    \ Check arg type.
     dup domain-mma mma-is-item? \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        domain-struct-id =      \ bool
+        0<>                     \ bool
     else
         drop
         false                   \ f
@@ -322,7 +324,7 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
 
 \ Deallocate a domain.
 : domain-deallocate ( dom0 -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-domain? )
     \ cr ." deallocating domain: " dup domain-get-inst-id dec. cr
 

@@ -19,10 +19,12 @@ link-next-disp      cell+   constant link-data-disp
 
 \ Check if tos is an allocated link.
 : is-link? ( link -- flag )
+    \ Check arg type.
     dup link-mma mma-is-item?   \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        link-struct-id =        \ bool
+        0<>                     \ bool
     else
         drop
         false                   \ f
@@ -51,6 +53,9 @@ link-next-disp      cell+   constant link-data-disp
 
     link-next-disp + @
 ;
+
+\ Make simple loops, with next-item word, using less typing.
+: foreach-link ( list-link -- next-link | end loop ) postpone begin postpone ?dup postpone while postpone dup postpone link-get-data ; immediate
 
 \ Make simple loops, with foreach word, using less typing.
 : next-item ( link -- next-link ) postpone link-get-next postpone repeat ; immediate
@@ -93,7 +98,7 @@ link-next-disp      cell+   constant link-data-disp
 
 \ Deallocate a link.
 : link-deallocate ( link-addr -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-link? )
 
     dup struct-get-use-count    \ link-addr count

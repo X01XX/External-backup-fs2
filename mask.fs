@@ -24,10 +24,12 @@ mask-header-disp cell+  constant mask-number-disp
 
 \ Check if tos is an allocated mask.
 : is-mask? ( tos -- bool )
+    \ Check arg type.
     dup mask-mma mma-is-item?   \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        mask-struct-id =        \ bool
+        0<>                     \ bool
     else
         drop
         false                   \ f
@@ -114,7 +116,7 @@ mask-header-disp cell+  constant mask-number-disp
 
 \ Deallocate a mask.
 : mask-deallocate ( msk -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-mask? )
 
     dup struct-get-use-count    \ msk count

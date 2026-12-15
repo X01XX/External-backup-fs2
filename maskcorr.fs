@@ -23,10 +23,12 @@ maskcorr-header-disp    cell+       constant maskcorr-list-disp   \ Mask list co
 
 \ Check if tos is an allocated maskcorr.
 : is-maskcorr? ( tos -- bool )
+    \ Check arg type.
     dup maskcorr-mma mma-is-item?   \ tos bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        maskcorr-struct-id =        \ bool
+        0<>                         \ bool
     else
         drop
         false                       \ f
@@ -93,7 +95,7 @@ maskcorr-header-disp    cell+       constant maskcorr-list-disp   \ Mask list co
 
 \ Deallocate the given mskc, if its use count is 1 or 0.
 : maskcorr-deallocate ( mskc0 -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-maskcorr? )
 
     dup struct-get-use-count            \ mskc0 count

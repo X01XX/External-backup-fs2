@@ -34,10 +34,12 @@ structinfo-from-list-xt-disp    cell+   constant structinfo-name-disp           
 
 \ Check if tos is an allocated structinfo.
 : is-structinfo? ( tos -- flag )
+    \ Check arg type.
     dup structinfo-mma mma-is-item? \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        structinfo-struct-id =             \ bool
+        0<>                         \ bool
     else
         drop
         false                       \ f
@@ -239,7 +241,7 @@ structinfo-from-list-xt-disp    cell+   constant structinfo-name-disp           
 
 \ Deallocate a structinfo.
 : structinfo-deallocate ( snf0 -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-structinfo? )
 
     dup struct-get-use-count    \ structinfo-addr count

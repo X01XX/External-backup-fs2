@@ -22,10 +22,12 @@ plan-header-disp  cell+ constant plan-list-disp     \ A list of plansteps that a
 
 \ Check if tos is an allocated plan.
 : is-plan? ( tos -- flag )
+    \ Check arg type.
     dup plan-mma mma-is-item? \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        plan-struct-id =      \ bool
+        0<>                     \ bool
     else
         drop
         false                   \ f
@@ -124,7 +126,7 @@ plan-header-disp  cell+ constant plan-list-disp     \ A list of plansteps that a
 
 \ Deallocate a plan.
 : plan-deallocate ( pln0 -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-plan? )
 
     dup struct-get-use-count      \ pln0 count

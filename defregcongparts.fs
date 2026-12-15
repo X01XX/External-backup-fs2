@@ -24,10 +24,12 @@ defregcongparts-region-disp    cell+   constant defregcongparts-parts-disp   \ A
 
 \ Check if tos is an allocated defregcongparts.
 : is-defregcongparts? ( tos -- bool )
+    \ Check arg type.
     dup defregcongparts-mma mma-is-item?   \ tos bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        defregcongparts-struct-id =        \ bool
+        0<>                                 \ bool
     else
         drop
         false                               \ f
@@ -108,7 +110,7 @@ defregcongparts-region-disp    cell+   constant defregcongparts-parts-disp   \ A
 
 \ Deallocate the given defregcongparts, if its use count is 1 or 0.
 : defregcongparts-deallocate ( defregcongparts0 -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-defregcongparts? )
 
     dup struct-get-use-count            \ defregcongparts0 count

@@ -39,10 +39,12 @@ square-samples-disp     cell+   constant square-rules-disp      \ A list of 0, 1
 
 \ Check if tos is an allocated square.
 : is-square? ( tos -- bool )
+    \ Check type.
     dup square-mma mma-is-item? \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        square-struct-id =      \ bool
+        0<>                     \ bool
     else
         drop
         false                   \ f

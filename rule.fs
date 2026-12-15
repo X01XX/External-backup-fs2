@@ -25,11 +25,13 @@ rule-m11-disp    cell+  constant rule-m10-disp      \ 1->0 mask mask.
 \ Check instance type.
 
 \ Check if tos is an allocated rule.
-: is-rule? ( addr -- flag )    \ Check if an address is within the rule array.
+: is-rule? ( addr -- flag )
+    \ Check arg type.
     dup rule-mma mma-is-item?   \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        rule-struct-id =        \ bool
+        0<>                     \ bool
     else
         drop
         false                   \ f
@@ -243,7 +245,7 @@ rule-m11-disp    cell+  constant rule-m10-disp      \ 1->0 mask mask.
 ;
 
 : rule-deallocate ( rul0 -- )   \ Deallocate a rule.
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-rule? )
 
     dup struct-get-use-count      \ rule-addr count

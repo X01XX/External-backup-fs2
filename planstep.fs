@@ -21,10 +21,12 @@ planstep-from-disp          cell+   constant planstep-to-disp           \ To Sta
 
 \ Check if tos is an allocated planstep.
 : is-planstep? ( tos -- flag )
+    \ Check arg type.
     dup planstep-mma mma-is-item? \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        planstep-struct-id =      \ bool
+        0<>                     \ bool
     else
         drop
         false                   \ f
@@ -126,7 +128,7 @@ planstep-from-disp          cell+   constant planstep-to-disp           \ To Sta
 
 \ Deallocate a planstep.
 : planstep-deallocate ( plnstp0 -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-planstep? )
 
     dup struct-get-use-count      \ plnstp0 count

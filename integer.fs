@@ -25,10 +25,12 @@ integer-header-disp  cell+  constant integer-number-disp  \ A number.
 
 \ Check if tos is an allocated integer.
 : is-integer? ( tos -- flag )
+    \ Check arg type.
     dup integer-mma mma-is-item? \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        integer-struct-id =      \ bool
+        0<>                     \ bool
     else
         drop
         false                   \ f
@@ -71,7 +73,7 @@ integer-header-disp  cell+  constant integer-number-disp  \ A number.
 
 \ Deallocate a integer.
 : integer-deallocate ( reg0 -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-integer? )
 
     dup struct-get-use-count      \ reg0 count

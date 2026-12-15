@@ -28,10 +28,12 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
 
 \ Check if tos is an allocated group.
 : is-group? ( addr -- bool )
+    \ Check arg type.
     dup group-mma mma-is-item?  \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        group-struct-id =       \ bool
+        0<>                     \ bool
     else
         drop
         false                   \ f
@@ -323,7 +325,7 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
 ;
 
 : group-deallocate ( grp0 -- )
-    \ Check arg.
+    \ Check for use after deallocation.
     assert( tos is-group? )
     \ cr ." group-deallocate: " dup group-get-region .region cr
 

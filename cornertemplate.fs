@@ -30,10 +30,12 @@ cornertemplate-congruent-regions-disp   cell+   constant cornertemplate-intersec
 
 \ Check if tos is an allocated cornertemplate.
 : is-cornertemplate? ( tos -- bool )
+    \ Check arg type.
     dup cornertemplate-mma mma-is-item? \ tos bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        cornertemplate-struct-id =      \ bool
+        0<>                             \ bool
     else
         drop
         false                           \ f
@@ -175,7 +177,7 @@ cornertemplate-congruent-regions-disp   cell+   constant cornertemplate-intersec
 
 \ Deallocate the given cornertemplate, if its use count is 1 or 0.
 : cornertemplate-deallocate ( ct0 -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-cornertemplate? )
 
     dup struct-get-use-count                \ ct0 count

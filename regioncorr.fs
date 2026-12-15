@@ -26,10 +26,12 @@ regioncorr-header-disp    cell+     constant regioncorr-list-disp   \ Region lis
 
 \ Check if tos is an allocated regioncorr.
 : is-regioncorr? ( tos -- bool )
+    \ Check arg type.
     dup regioncorr-mma mma-is-item? \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        regioncorr-struct-id =      \ bool
+        0<>                         \ bool
     else
         drop
         false                       \ f
@@ -198,7 +200,7 @@ regioncorr-header-disp    cell+     constant regioncorr-list-disp   \ Region lis
 
 \ Deallocate the given regc, if its use count is 1 or 0.
 : regioncorr-deallocate ( regc0 -- )
-    \ Check arg.
+    \ Check for use after deallocation.
     assert( tos is-regioncorr? )
 
     dup struct-get-use-count            \ regc0 count

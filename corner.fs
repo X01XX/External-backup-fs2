@@ -35,10 +35,12 @@ corner-region-disp          cell+   constant corner-adjacent-states-disp    \ Al
 
 \ Check if tos is an allocated corner.
 : is-corner? ( addr -- bool )
+    \ Check type.
     dup corner-mma mma-is-item? \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        corner-struct-id =      \ bool
+        0<>                     \ bool
     else
         drop
         false                   \ f
@@ -262,7 +264,7 @@ corner-region-disp          cell+   constant corner-adjacent-states-disp    \ Al
 
 \ Deallocate a corner.
 : corner-deallocate ( crn0 -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-corner? )
 
     dup struct-get-use-count      \ smp0 count

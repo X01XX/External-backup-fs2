@@ -54,7 +54,7 @@
 : region-list-push ( reg1 reg-lst0 -- )
     \ Check args.
     assert( tos is-region-list? )
-    assert( nos sb-region? )
+    assert( nos is-region? )
 
     list-push-struct
 ;
@@ -63,7 +63,7 @@
 : region-list-push-end ( reg1 reg-lst0 -- )
     \ Check args.
     assert( tos is-region-list? )
-    assert( nos sb-region? )
+    assert( nos is-region? )
 
     list-push-end-struct
 ;
@@ -132,7 +132,7 @@
 : region-list-remove-subset ( reg1 reg-lst0 -- bool )
     \ Check args.
     assert( tos is-region-list? )
-    assert( nos sb-region? )
+    assert( nos is-region? )
 
     [ ' region-subset? ] literal        \ reg1 reg-lst0  xt
     -rot                                \ xt reg1 reg-lst0
@@ -152,7 +152,7 @@
 : region-list-push-nosubs ( reg1 reg-lst0 -- flag )
     \ Check args.
     assert( tos is-region-list? )
-    assert( nos sb-region? )
+    assert( nos is-region? )
 
     \ Return if any region in the list is a superset of reg1.
     2dup                                    \ reg1 reg-lst0 reg1 reg-lst0
@@ -183,7 +183,7 @@
 : region-list-push-nodups ( reg1 reg-lst0 -- flag )
     \ Check args.
     assert( tos is-region-list? )
-    assert( nos sb-region? )
+    assert( nos is-region? )
 
     \ Return if any region in the list is a superset of reg1.
     2dup                                    \ reg1 reg-lst0 reg1 reg-lst0
@@ -265,7 +265,7 @@
 : region-list-copy-except ( reg1 reg-lst0 -- lst )
     \ Check args.
     assert( tos is-region-list? )
-    assert( nos sb-region? )
+    assert( nos is-region? )
 
     \ Init return list.
     list-new                        \ reg1 reg-lst0 ret-lst
@@ -295,7 +295,7 @@
 : region-list-subtract-region ( reg1 reg-lst0 -- lst )
     \ Check args.
     assert( tos is-region-list? )
-    assert( nos sb-region? )
+    assert( nos is-region? )
     \ cr ." region-list-subtract-region: start: " over .region space dup .region-list cr
 
     \ Init return list.
@@ -731,7 +731,7 @@
 : region-list-remove-superset ( reg1 reg-lst0 -- bool )
     \ Check args.
     assert( tos is-region-list? )
-    assert( nos sb-region? )
+    assert( nos is-region? )
 
     [ ' region-superset? ] literal      \ reg1 reg-lst0  xt
     -rot                                \ xt reg1 reg-lst0
@@ -751,7 +751,7 @@
 : region-list-push-nosups ( reg1 reg-lnk0 -- flag )
     \ Check args.
     assert( tos is-region-list? )
-    assert( nos sb-region? )
+    assert( nos is-region? )
 
     \ Return if any region in the list is a superset of reg1.
     2dup                                    \ reg1 reg-lnk0 reg1 reg-lnk0
@@ -780,7 +780,7 @@
 : region-list-member? ( reg1 reg-lst0 -- flag )
     \ Check args.
     assert( tos is-region-list? )
-    assert( nos sb-region? )
+    assert( nos is-region? )
 
     [ ' regions-eq? ] literal -rot list-member?
 ;
@@ -822,7 +822,7 @@
 : region-list-supersets-of  ( reg1 reg-lst0 -- reg-lst )
     \ Check args.
     assert( tos is-region-list? )
-    assert( nos sb-region? )
+    assert( nos is-region? )
 
     [ ' region-superset? ] literal  \ reg1 reg-lst0 xt
     -rot                            \ xt reg1 reg-lst0
@@ -870,7 +870,7 @@
 : region-list-any-subset-of? ( reg1 list0 -- bool )
     \ Check args.
     assert( tos is-region-list? )
-    assert( nos sb-region? )
+    assert( nos is-region? )
 
     [ ' region-subset? ] literal -rot list-member?
 ;
@@ -880,7 +880,7 @@
 : region-list-remove ( reg1 reg-lst0 -- )
 \ Check args.
     assert( tos is-region-list? )
-    assert( nos sb-region? )
+    assert( nos is-region? )
     \ cr ." region-list-remove: " over .region space ." from: " dup .region-list cr
 
     [ ' regions-eq? ] literal -rot  \ xt reg1 reg-lst0
@@ -903,7 +903,7 @@
 : region-list-any-superset-of? ( reg1 list0 -- flag )
     \ Check args.
     assert( tos is-region-list? )
-    assert( nos sb-region? )
+    assert( nos is-region? )
 
     [ ' region-superset? ] literal -rot list-member?
 ;
@@ -912,7 +912,7 @@
 : region-list-any-intersection? ( reg1 list0 -- flag )
     \ Check args.
     assert( tos is-region-list? )
-    assert( nos sb-region? )
+    assert( nos is-region? )
 
     [ ' regions-intersect? ] literal -rot list-member?
 ;
@@ -921,7 +921,7 @@
 : region-list-all-intersections ( reg1 reg-lst0 -- reg-lst t | f )
     \ Check args.
     assert( tos is-region-list? )
-    assert( nos sb-region? )
+    assert( nos is-region? )
 
     [ ' regions-intersect? ] literal -rot
     list-find-all-struct
@@ -935,16 +935,11 @@
     assert( nos is-region-list? )
 
     swap                    \  reg-lst0 reg-lst1
-    list-get-links          \  reg-lst0 reg-lnk1
-    begin
-        ?dup
-    while
-        dup link-get-data   \  reg-lst0 reg-lnk1 regx
+
+    foreach                 \  reg-lst0 reg-lnk1 regx
         #2 pick             \  reg-lst0 reg-lnk1 regx  reg-lst0
         region-list-push    \  reg-lst0 reg-lnk1
-
-        link-get-next
-    repeat
+    next-item
                             \  reg-lst0
     drop
 ;
@@ -956,17 +951,12 @@
     assert( nos is-region-list? )
 
     swap                        \  reg-lst0 reg-lst1
-    list-get-links              \  reg-lst0 reg-lnk1
-    begin
-        ?dup
-    while
-        dup link-get-data       \  reg-lst0 reg-lnk1 regx
+
+    foreach                     \  reg-lst0 reg-lnk1 regx
         #2 pick                 \  reg-lst0 reg-lnk1 regx  reg-lst0
         region-list-push-nodups \  reg-lst0 reg-lnk1 bool
         drop
-
-        link-get-next
-    repeat
+    next-item
                                 \  reg-lst0
     drop
 ;
@@ -978,78 +968,14 @@
     assert( nos is-region-list? )
 
     swap                        \  reg-lst0 reg-lst1
-    list-get-links              \  reg-lst0 reg-lnk1
-    begin
-        ?dup
-    while
-        dup link-get-data       \  reg-lst0 reg-lnk1 regx
+
+    foreach                     \  reg-lst0 reg-lnk1 regx
         #2 pick                 \  reg-lst0 reg-lnk1 regx  reg-lst0
         region-list-push-nosubs \  reg-lst0 reg-lnk1 bool
         drop
-
-        link-get-next
-    repeat
-                                \  reg-lst0
-    drop
-;
-
-\ Append nos region-list to the tos region-list, no supersets.
-: region-list-append-nosups (  reg-lst1  reg-lst0 -- )
-    \ Check args.
-    assert( tos is-region-list? )
-    assert( nos is-region-list? )
-
-    swap                        \  reg-lst0  reg-lst1
-    list-get-links              \  reg-lst0 reg-lnk1
-    begin
-        ?dup
-    while
-        dup link-get-data       \  reg-lst0 reg-lnk1 regx
-        #2 pick                 \  reg-lst0 reg-lnk1 regx  reg-lst0
-        region-list-push-nosups \  reg-lst0 reg-lnk1 bool
-        drop
-
-        link-get-next
-    repeat
-                                \  reg-lst0
-    drop
-;
-
-\ Return a list of propre intersections of any two regions in a list.
-: region-list-proper-intersections ( reg-lst0 -- reg-lst t | f )
-    \ Check arg.
-    assert( tos is-region-list? )
-    \ cr ." region-list-proper-intersections: start" cr
-    \ Init return list.
-    list-new swap                       \ ret-lst reg-lst
-
-    list-get-links                      \ ret-lst reg-lnk1
-    begin
-        ?dup
-    while
-        dup link-get-next               \ ret-lst reg-lnk1 reg-lnk2
-        begin
-            ?dup
-        while
-            over link-get-data          \ ret-lst reg-lnk1 reg-lnk2 reg1
-            over link-get-data          \ ret-lst reg-lnk1 reg-lnk2 reg1 reg2
-            region-proper-intersection  \ ret-lst reg-lnk1 reg-lnk2, reg-int' t | f
-            if
-                dup                     \ ret-lst reg-lnk1 reg-lnk2 reg-int' reg-int'
-                #4 pick                 \ ret-lst reg-lnk1 reg-lnk2 reg-int' reg-int' ret-lst
-                region-list-push-nodups \ ret-lst reg-lnk1 reg-lnk2 reg-int' bool
-                if
-                    drop                \ ret-lst reg-lnk1 reg-lnk2
-                else
-                    region-deallocate   \ ret-lst reg-lnk1 reg-lnk2
-                then
-            then
-        next-item
     next-item
-                                        \ ret-lst
-
-    check-list-return
-    \ cr ." region-list-proper-intersections: end" cr
+                                \  reg-lst0
+    drop
 ;
 
 \ Return a list of intersections of any two regions in a list.
@@ -1516,36 +1442,5 @@
     check-list-return
 ;
 
-\ Return the aggregate x mask of a non-empty region list.
-: region-list-agg-x-mask ( reg-lst0 -- msk )
-    \ Check args.
-    assert( tos is-region-list? )
-    assert( tos list-is-not-empty? )
 
-    \ Init aggregate x mask with the x mask of the first region.
-    list-get-links              \ reg-lnk
-    dup link-get-data           \ reg-lnk reg-first
-    region-x-mask swap          \ msk' reg-lnk
-    link-get-next
-
-    \ Process following regions.
-    begin
-        ?dup
-    while
-        \ Get current region x mask.
-        dup link-get-data       \ msk' reg-lnk reg-x
-        region-x-mask           \ msk' reg-lnk x-msk'
-
-        \ Add region x mask to aggregate mask.
-        #2 pick                 \ msk' reg-lnk x-msk' msk'
-        over mask-or            \ msk' reg-lnk x-msk' msk-nxt'
-
-        \ Replace previous aggregate mask.
-        swap mask-deallocate    \ msk' reg-lnk msk-nxt'
-        rot mask-deallocate     \ reg-lnk msk-nxt'
-        swap                    \ msk-nxt' reg-lnk
-
-        link-get-next
-    repeat
-;
 

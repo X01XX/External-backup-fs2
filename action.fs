@@ -52,10 +52,12 @@ action-groups-disp              cell+   constant action-function-disp           
 
 \ Check if tos is an allocated action.
 : is-action? ( addr -- bool )
+    \ Check arg type.
     dup action-mma mma-is-item? \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id
-        action-struct-id =      \ bool
+        0<>                     \ bool
     else
         drop
         false                   \ f
@@ -595,7 +597,7 @@ action-groups-disp              cell+   constant action-function-disp           
 
 \ Deallocate a action.
 : action-deallocate ( act0 -- )
-    \ Check arg.
+    \ Check arg type, and double deallocation.
     assert( tos is-action? )
     \ cr ." deallocating action: " dup action-get-inst-id dec. cr
 
@@ -2320,7 +2322,7 @@ action-groups-disp              cell+   constant action-function-disp           
     assert( tos is-action? )
     assert( nos dup actneed-type-cls = swap actneed-type-ils = or )
     assert( 3os is-state? )
-    assert( 4os sb-token? )
+    assert( 4os is-token? )
 
     action-get-inst-ids         \ tkn3 sta2 typ1 act-id dom-id
 

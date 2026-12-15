@@ -24,10 +24,12 @@ token-header-disp cell+ constant token-string-disp
 
 \ Check if tos is an allocated token.
 : is-token? ( tos -- bool )
+    \ Check arg type.
     dup token-mma mma-is-item? \ addr bool
     if
+        \ Check for use after deallocation.
         struct-get-id           \ id
-        token-struct-id =       \ bool
+        0<>                     \ bool
     else
         drop
         false                   \ f
@@ -36,37 +38,12 @@ token-header-disp cell+ constant token-string-disp
 
 ' is-token? to is-token?-xt
 
-: sb-token? ( tos -- bool )
-    dup token-mma mma-within-array  \ tkn0 bool
-    ifnot
-        cr ." sb-token?: Invalid address? " hex. cr
-        false
-    then
-
-    dup struct-get-id           \ tkn0 id
-    ?dup 0=
-    if
-        cr ." sb-token?: Use after deallocation " hex. cr
-        false
-        exit
-    then
-
-    dup token-struct-id =       \ tkn0 id bool
-    if
-        2drop
-        true
-    else
-        cr ." sb-token?: Instance id invalid? " hex. space hex. cr
-        false
-    then
-;
-
 \ Start accessors.
 
 \ Get token data cell.
 : token-get-string ( tkn -- c-addr u )
     \ Check arg.
-    assert( tos sb-token? )
+    assert( tos is-token? )
 
     token-string-disp + string@
 ;
@@ -74,7 +51,7 @@ token-header-disp cell+ constant token-string-disp
 \ Copy a token string to the pad and leave string on stack.
 : token-string-to-pad ( tkn -- c-addr u )
     \ Check arg.
-    assert( tos sb-token? )
+    assert( tos is-token? )
 
     token-get-string        \ c-addr u
     pad string!             \
@@ -84,7 +61,7 @@ token-header-disp cell+ constant token-string-disp
 \ Set token data cell.
 : token-set-string ( c-addr u tkn -- )
     \ Check args.
-    assert( tos sb-token? )
+    assert( tos is-token? )
 
     token-string-disp + string!
 ;
@@ -153,7 +130,7 @@ token-header-disp cell+ constant token-string-disp
 \ Print a token struct.
 : .token ( tkn -- )
     \ Check arg.
-    assert( tos sb-token? )
+    assert( tos is-token? )
 
     token-get-string type
 ;
@@ -161,7 +138,7 @@ token-header-disp cell+ constant token-string-disp
 \ Print a token struct instance.
 : .token-with-parens ( tkn -- )
     \ Check arg.
-    assert( tos sb-token? )
+    assert( tos is-token? )
 
     [char] " emit
     token-get-string type
@@ -171,8 +148,8 @@ token-header-disp cell+ constant token-string-disp
 \ Return true if two tokens are equal.
 : tokens-eq? ( tkn1 tkn0 -- flag )
     \ Check args.
-    assert( tos sb-token? )
-    assert( nos sb-token? )
+    assert( tos is-token? )
+    assert( nos is-token? )
 
     token-get-string        \ tkn1 c-addr0 u0
     rot                     \ c-addr0 u0 tkn1
@@ -183,7 +160,7 @@ token-header-disp cell+ constant token-string-disp
 \ Return true if a token is equal to a string.
 : token-eq-string ( c-addr u tkn0 -- flag )
     \ Check args.
-    assert( tos sb-token? )
+    assert( tos is-token? )
 
     token-get-string        \ c-addr u c-addr u
     str=                    \ flag
@@ -225,7 +202,7 @@ token-header-disp cell+ constant token-string-disp
 \ Concatenate an a string to the end of a token's existing string.
 : token-concatenate ( c-addr n tkn0 -- t | f )
     \ Check arg.
-    assert( tos sb-token? )
+    assert( tos is-token? )
     assert( nos #256 < )
     assert( nos -1 > )
 
