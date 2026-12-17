@@ -1,0 +1,24 @@
+
+In planning a possible action step using an action where two results ( toggling )
+are possible, there are some complications.
+
+If there is a desired result, and an alternate result that changes nothing,
+the action can be easily rerun.
+
+If there is a stored most-recent sample of the current domain state, for that
+action, it can be determined if the desired, or alternate result will occur.
+
+If there is a desired result, and the alternate result strays out of the desired 
+value-path, the action should not be used unless there is no other choice to get
+the desired change. A most-recent sample of the domain state/action could
+validate, or obviate, the concern.
+
+If there is a desired result, and the alternate result does not stray out of
+the desired value-path, the plan-to-goal can be recalculated, then run, within
+some limits to avoid an infinite loop of recalculating and rerunning.  A
+most-recent sample of the domain state/action could validate, or obviate, the
+concern.
+
+It is possible that either result could be useful, to get closer to the goal,
+within the desired value-path.
+

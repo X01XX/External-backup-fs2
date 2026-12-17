@@ -244,7 +244,7 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
     \ Add action 0.
     \ When making multi-step plans of all regions, a no-op for one domain preserves
     \ knowledge of all result states for subsequent steps.
-    [ ' noop ] literal              \ nb0 dom act-lst xt
+    [ ' nip ] literal               \ nb0 dom act-lst xt
     #3 pick region-max-x            \ nb0 dom act-lst xt max-reg
     #3 pick                         \ nb0 dom act-lst xt max-reg dom
     domain-get-inst-id              \ nb0 dom act-lst xt max-reg dom-id
@@ -449,34 +449,36 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
     assert( tos is-domain? )
     assert( nos is-state? )
 
-    0 -rot                      \ alt-to f-sta1 dom0
-    over swap                   \ alt-to t-sta f-sta1 dom0
-    0 swap                      \ alt-to t-sta f-sta1 act-id dom0
-    domain-get-inst-id          \ alt-to t-sta f-sta1 act-id dom-id
-    actionstep-new                \ actstp
+    over swap                   \ t-sta f-sta1 dom0
+    0 swap                      \ t-sta f-sta1 act-id dom0
+    domain-get-inst-id          \ t-sta f-sta1 act-id dom-id
+    actionstep-new              \ actstp
 ;
 
 \ Return a list of possible ActionSteps.
-: domain-get-forward-steps ( from-sta1 dom0 -- actstp-lst t | f )
+: domain-get-forward-steps ( to-sta2 from-sta1 dom0 -- actstp-lst t | f )
     \ Check args.
     assert( tos is-domain? )
     assert( nos is-state? )
+    assert( 3os is-state? )
 
     \ Init return list.
-    list-new swap                       \ f-sta1 ret dom0
-    domain-get-actions                  \ f-sta1 ret act-lst
-    foreach                             \ f-sta1 ret act-lnk actx
-        #3 pick swap                    \ f-sta1 ret act-lnk f-sta1 actx
-        action-get-forward-steps        \ f-sta1 ret act-lnk, pln-stps' t | f
+    list-new swap                       \ t-sta2 f-sta1 ret-lst' dom0
+
+    domain-get-actions                  \ t-sta2 f-sta1 ret-lst' act-lst
+    foreach                             \ t-sta2 f-sta1 ret-lst' act-lnk actx
+        #4 pick swap                    \ t-sta2 f-sta1 ret-lst' act-lnk t-sta2 actx
+        #4 pick swap                    \ t-sta2 f-sta1 ret-lst' act-lnk t-sta2 f-sta1 actx
+        action-get-forward-steps        \ t-sta2 f-sta1 ret-lst' act-lnk, act-stps' t | f
         if
-            dup                         \ f-sta1 ret act-lnk pln-stps' pln-stps'
-            #3 pick                     \ f-sta1 ret act-lnk pln-stps' pln-stps' ret
-            list-append-struct          \ f-sta1 ret act-lnk pln-stps'
-            actionstep-list-deallocate    \ f-sta1 ret act-lnk
+            dup                         \ t-sta2 f-sta1 ret-lst' act-lnk act-stps' act-stps'
+            #3 pick                     \ t-sta2 f-sta1 ret-lst' act-lnk act-stps' act-stps' ret-lst'
+            list-append-struct          \ t-sta2 f-sta1 ret-lst' act-lnk act-stps'
+            actionstep-list-deallocate  \ t-sta2 f-sta1 ret-lst' act-lnk
         then
     next-item
-                                        \ f-sta1 ret
-    nip                                 \ ret
+                                        \ to-sta2 f-sta1 ret-lst'
+    nip nip                             \ ret
 
     check-list-return
     \ cr ." domain-get-forward-steps: end: " .stack cr

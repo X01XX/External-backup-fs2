@@ -239,6 +239,7 @@ list-new to structinfo-list-store
     [ ' dom-0-act3-get-result ] literal over domain-add-action
     [ ' dom-0-act4-get-result ] literal over domain-add-action
     [ ' dom-0-act5-get-result ] literal over domain-add-action
+    [ ' dom-0-act6-get-result ] literal over domain-add-action
 
     over domain-list-push-end       \ regc-lst dom-lst
     #6 domain-new                   \ regc-lst dom-lst dom

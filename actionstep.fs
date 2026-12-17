@@ -5,7 +5,7 @@
 0                                 constant actionstep-header-disp   \ 16-bits [0] struct id [1] use count [2] Action instance ID ( 8 bits ) Domain instance ID ( 8 bits ).
 actionstep-header-disp    cell+   constant actionstep-from-disp     \ From state.
 actionstep-from-disp      cell+   constant actionstep-to-disp       \ To state.
-actionstep-to-disp        cell+   constant actionstep-alt-to-disp   \ Possible alternate result, may be zero.
+actionstep-to-disp        cell+   constant actionstep-alt-to-disp   \ Possible alternate result state, may be zero.
 
 0 value actionstep-mma \ Storage for actionstep mma instance.
 
@@ -102,13 +102,13 @@ actionstep-to-disp        cell+   constant actionstep-alt-to-disp   \ Possible a
     @
 ;
 
-: _actionstep-set-alt-to ( rul1 actstp0 -- )
+: actionstep-set-alt-to ( sta1 actstp0 -- )
     \ Check args.
     assert( tos is-actionstep? )
-    assert( nos 0= if true else nos is-state? then )
 
     actionstep-alt-to-disp +
-    over 0=
+
+    over 0=             \ sta1 actstp0+
     if
         !
     else
@@ -118,23 +118,22 @@ actionstep-to-disp        cell+   constant actionstep-alt-to-disp   \ Possible a
 
 \ End accessors.
 
-: actionstep-new ( alt-sta4 to-sta3 from-sta2 act-id1 dom-id0 -- actstp )
+: actionstep-new ( to-sta3 from-sta2 act-id1 dom-id0 -- actstp )
     \ Check args.
     assert( 3os is-state? )
     assert( 4os is-state? )
-    assert( 5os 0= if true else 5os is-state? then )
     \ cr ." actionstep-new: more arg checks todo " .stack cr
 
     \ Allocate instance.
-    actionstep-struct-id actionstep-mma \ alt-sta4 to-sta3 from-sta2 act-id1 dom-id0 id mma
-    struct-allocate                 \ alt-sta4 to-sta3 from-sta2 act-id1 dom-id0 actstp
+    actionstep-struct-id actionstep-mma \ to-sta3 from-sta2 act-id1 dom-id0 id mma
+    struct-allocate                 \ to-sta3 from-sta2 act-id1 dom-id0 actstp
 
     \ Store fields.
-    tuck _actionstep-set-dom-inst-id  \ alt-sta4 to-sta3 from-sta2 act-id1 actstp
-    tuck _actionstep-set-act-inst-id  \ alt-sta4 to-sta3 from-sta2 actstp
-    tuck _actionstep-set-from         \ alt-sta4 to-sta3 actstp
-    tuck _actionstep-set-to           \ alt-sta4 actstp
-    tuck _actionstep-set-alt-to       \ actstp
+    tuck _actionstep-set-dom-inst-id  \ to-sta3 from-sta2 act-id1 actstp
+    tuck _actionstep-set-act-inst-id  \ to-sta3 from-sta2 actstp
+    tuck _actionstep-set-from         \ to-sta3 actstp
+    tuck _actionstep-set-to           \ actstp
+    0 over actionstep-set-alt-to      \ actstp
 ;
 
 \ Deallocate a actionstep.
@@ -180,19 +179,4 @@ actionstep-to-disp        cell+   constant actionstep-alt-to-disp   \ Possible a
         space ." alt-to: " .state
     then
     ." )"
-;
-
-\ Return a copy of a statecorr, with the actionstep to-state inserted.
-: actionstep-insert-to-state ( stac1 actstp0 -- stac )
-    \ Check args.
-    assert( tos is-actionstep? )
-    assert( nos is-statecorr?-xt execute )
-
-    \ Get domain intance id, as index, and to-state.
-    dup actionstep-get-to           \ stac1 actstp0 sta-to
-    -rot                            \ sta-to stac1 actstp0
-    actionstep-get-dom-inst-id      \ sta-to stac1 dom-id
-    swap                            \ sta-to dom-id stac1
-
-    statecorr-insert-state          \ stac
 ;

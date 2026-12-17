@@ -445,6 +445,16 @@ square-samples-disp     cell+   constant square-rules-disp      \ A list of 0, 1
     then
 ;
 
+\ Return the most recent sample result for a square.
+: square-most-recent-result ( sqr0 -- sta )
+    \ Check arg.
+    assert( tos is-square? )
+
+    _square-get-samples     \ smpl-lst
+    list-get-last-item      \ smpl-last
+    sample-get-result       \ sta
+;
+
 \ Deallocate a square.
 : square-deallocate ( sqr0 -- )
     \ Check arg.

@@ -265,6 +265,14 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     then
 ;
 
+: group-get-inst-ids ( grp0 -- act-id dom-id )
+    \ Check arg.
+    assert( tos is-group? )
+
+    dup group-get-act-inst-id
+    swap group-get-dom-inst-id
+;
+
 \ Return a new group, given a domain id, action id, region and square-list.
 \ Return false if the given square list is empty,
 \ or contains an incompatible pair,
@@ -570,81 +578,142 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     regions-eq?
 ;
 
-\ Return actionstep list if a group's rules can be used on a state.
-: group-get-forward-step ( from-sta1 grp0 -- actstp t | f )
+\ Return an actionstep if a rule applied to a from-state has a result
+\ closer to the to-state.
+: _group-get-forward-steps2 ( rule3 to-sta2 from-sta1 grp0 -- actstp t | f)
     \ Check args.
     assert( tos is-group? )
     assert( nos is-state? )
-    \ cr ." group-get-forward-step: " over .state space dup .group cr
+    assert( 3os is-state? )
+    assert( 4os is-rule? )
 
-    \ Check pn value.
-    dup group-get-pn                \ f-sta1 grp0 pn
-    0= if
-        2drop
+    \ Get result of applying rule to from-state.
+    over #4 pick                    \ rul3 t-sta2 f-sta1 grp0 f-sta1 rule3
+    rule-apply-to-state             \ rul3 t-sta2 f-sta1 grp0, r-sta' t | f
+    invert abort" rule failed?"
+
+    \ Check if result is eq from-sta1.
+    #2 pick                         \ rul3 t-sta2 f-sta1 grp0 r-sta' f-sta1
+    over states-eq?                 \ rul3 t-sta2 f-sta1 grp0 r-sta' bool
+    if
+        \ No change in result.
+        state-deallocate            \ rul3 t-sta2 f-sta1 grp0
+        2drop 2drop
         false
         exit
     then
 
-    \ Check if state can be acted on by the rules.
-    over                            \ f-sta1 grp0 f-sta
-    over group-get-s-region         \ f-sta1 grp0 f-sta s-reg
-    region-superset-of-state?       \ f-sta1 grp0 bool
+    \ Check result is a step forward.
+    #3 pick #3 pick #2 pick         \ rul3 t-sta2 f-sta1 grp0 r-sta' t-sta2 f-sta1 r-sta'
+    state-between?                  \ rul3 t-sta2 f-sta1 grp0 r-sta' bool
     ifnot
-        2drop
-        false
-        exit
-    then
-
-    dup group-get-rules             \ f-sta1 grp0 rul-lst
-
-    \ Get alternate result state, if any.
-    over group-get-pn #2 =          \ f-sta1 grp0 rul-lst
-    if
-        #2 pick                     \ f-sta1 grp0 rul-lst f-sta1
-        over list-get-second-item   \ f-sta1 grp0 rul-lst f-sta1 rul1
-        rule-apply-to-state         \ f-sta1 grp0 rul-lst, alt-rslt t | f
-        invert abort" rule apply failed?"
-    else
-        0                           \ f-sta1 grp0 rul-lst alt-rslt
-    then
-
-    \ Get result state.
-    #3 pick                         \ f-sta1 grp0 rul-lst alt-rslt f-sta1
-    #2 pick list-get-first-item     \ f-sta1 grp0 rul-lst alt-rslt f-sta1 rul0
-    rule-apply-to-state             \ f-sta1 grp0 rul-lst alt-rslt, rslt t | f
-    invert abort" rule apply failed?"
-
-    \ Check that at least one result is different from the given state.
-    over 0=                         \ f-sta1 grp0 rul-lst alt-rslt rslt bool
-    if
-        false                        \ f-sta1 grp0 rul-lst alt-rslt rslt bool
-    else
-        over #5 pick                \ f-sta1 grp0 rul-lst alt-rslt rslt alt-rslt f-sta1
-        states-neq?                 \ f-sta1 grp0 rul-lst alt-rslt rslt bool
-    then
-
-    over #6 pick                    \ f-sta1 grp0 rul-lst alt-rslt rslt bool rslt f-sta1
-    states-neq?                     \ f-sta1 grp0 rul-lst alt-rslt rslt bool bool
-    or                              \ f-sta1 grp0 rul-lst alt-rslt rslt bool
-
-    ifnot
-        state-deallocate            \ f-sta1 grp0 rul-lst alt-rslt
-        ?dup
-        if state-deallocate then    \ f-sta1 grp0 rul-lst
-        drop 2drop
+        state-deallocate            \ rul3 t-sta2 f-sta1 grp0
+        2drop 2drop
         false
         exit
     then
 
     \ Make actionstep.
-    #4 pick                         \ f-sta1 grp0 rul-lst alt-rslt rslt f-sta1
-    #4 pick group-get-act-inst-id   \ f-sta1 grp0 rul-lst alt-rslt rslt f-sta1 act-id
-    #5 pick group-get-dom-inst-id   \ f-sta1 grp0 rul-lst alt-rslt rslt f-sta1 act-id dom-id
-    actionstep-new                    \ f-sta1 grp0 rul-lst actstp
+    #2 pick                         \ rul3 t-sta2 f-sta1 grp0 r-sta' f-sta1
+    #2 pick group-get-inst-ids      \ rul3 t-sta2 f-sta1 grp0 r-sta' f-sta1 act-id dom-id
+    actionstep-new                  \ rul3 t-sta2 f-sta1 grp0 actstp
 
     \ Return.
-    nip nip nip                     \ actstp
+    2nip                            \ rul3 grp0 actstp
+    nip nip                         \ actstp
     true
+;
+
+\ Return actionstep list if a group's rules can be used on a state.
+: group-get-forward-steps ( to-sta2 from-sta1 grp0 -- actstp-lst t | f )
+    \ Check args.
+    assert( tos is-group? )
+    assert( nos is-state? )
+    assert( 3os is-state? )
+    \ cr ." group-get-forward-steps: " over .state space dup .group cr
+
+    \ Check pn value.
+    dup group-get-pn                    \ to-sta2 f-sta1 grp0 pn
+    0= if
+        2drop drop
+        false
+        exit
+    then
+
+    \ Check if group can be applied to from-state.
+    2dup group-get-s-region             \ to-sta2 f-sta1 grp0 f-sta1 s-reg
+    region-superset-of-state?           \ to-sta2 f-sta1 grp0 bool
+    ifnot
+        2drop drop
+        false
+        exit
+    then
+
+    \ Process group rules.
+    dup group-get-rules                 \ t-sta2 f-sta1 grp0 rul-lst
+    dup list-get-length                 \ t-sta2 f-sta1 grp0 rul-lst len
+
+    1 =                                 \ to-sta2 f-sta1 grp0 rul-lst bool
+    if
+        \ Handle single-result rule.
+        list-get-first-item             \ to-sta2 f-sta1 grp0 rul0
+        #3 pick #3 pick #3 pick         \ to-sta2 f-sta1 grp0 rul0 to-sta2 f-sta1 grp0
+        _group-get-forward-steps2       \ to-sta2 f-sta1 grp0, actstp t | f
+        if
+            list-new tuck               \ to-sta2 f-sta1 grp0 ret-lst actstp ret-lst
+            list-push-struct            \ to-sta2 f-sta1 grp0 ret-lst
+            2nip                        \ grp0 ret-lst
+            nip
+            true
+            exit
+        else
+            2drop drop
+            false
+            exit
+        then
+    then
+
+    \ Must be two rules.
+
+    \ Init return list.
+    list-new                            \ to-sta2 f-sta1 grp0 rul-lst ret-lst'
+
+    \ Check the first rule.
+    over list-get-first-item            \ to-sta2 f-sta1 grp0 rul-lst ret-lst' rul0
+    #5 pick #5 pick #5 pick             \ to-sta2 f-sta1 grp0 rul-lst ret-lst' rul0 t-sta2 f-sta1 grp0
+    _group-get-forward-steps2           \ to-sta2 f-sta1 grp0 rul-lst ret-lst', actstp t | f
+    if
+        \ Get and set the alternate result.
+        #4 pick                         \ to-sta2 f-sta1 grp0 rul-lst ret-lst' actstp f-sta1
+        #3 pick list-get-second-item    \ to-sta2 f-sta1 grp0 rul-lst ret-lst' actstp f-sta1 rul1
+        rule-apply-to-state             \ to-sta2 f-sta1 grp0 rul-lst ret-lst' actstp, r-sta1 t | f
+        invert abort" rule failed?"
+        over actionstep-set-alt-to      \ to-sta2 f-sta1 grp0 rul-lst ret-lst' actstp
+
+        \ Save step to return list.
+        over list-push-struct           \ to-sta2 f-sta1 grp0 rul-lst ret-lst'
+    then
+
+    \ Check the second rule.
+    over list-get-second-item           \ to-sta2 f-sta1 grp0 rul-lst ret-lst' rul1
+    #5 pick #5 pick #5 pick             \ to-sta2 f-sta1 grp0 rul-lst ret-lst' rul1 t-sta2 f-sta1 grp0
+    _group-get-forward-steps2           \ to-sta2 f-sta1 grp0 rul-lst ret-lst', actstp t | f
+    if
+        \ Get and set the alternate result.
+        #4 pick                         \ to-sta2 f-sta1 grp0 rul-lst ret-lst' actstp f-sta1
+        #3 pick list-get-first-item     \ to-sta2 f-sta1 grp0 rul-lst ret-lst' actstp f-sta1 rul0
+        rule-apply-to-state             \ to-sta2 f-sta1 grp0 rul-lst ret-lst' actstp, r-sta0 t | f
+        invert abort" rule failed?"
+        over actionstep-set-alt-to      \ to-sta2 f-sta1 grp0 rul-lst ret-lst' actstp
+
+        \ Save step to return list.
+        over list-push-struct           \ to-sta2 f-sta1 grp0 rul-lst ret-lst'
+    then
+
+    \ Return.
+    2nip                                \ to-sta2 rul-lst ret-lst'
+    nip nip                             \ ret-lst'
+    check-list-return
 ;
 
 \ Print group domain and action.

@@ -2,7 +2,7 @@
 
 : action-test-new
     \ Run function..
-    [ ' noop ] literal
+    [ ' nip ] literal
     s" rXXXX 1" string-to-stack-a
     action-new              \ act
 
@@ -25,7 +25,7 @@
 
 : action-test-add-sample
     \ Init action.
-    [ ' noop ] literal
+    [ ' nip ] literal
     s" rXXXX 0" string-to-stack-a
     action-new                              \ act
 
@@ -97,7 +97,7 @@
 \ change them to more sample needed, then compatible.
 : action-test-check-incompatible-pairs-for-changed-square
     \ Init action.
-    [ ' noop ] literal
+    [ ' nip ] literal
     s" rXXXX 0" string-to-stack-a
     action-new                              \ act
 
@@ -157,7 +157,7 @@
 
 : action-test-corner-clusters
     \ Init action.
-    [ ' noop ] literal
+    [ ' nip ] literal
     s" rXXXX 0" string-to-stack-a
     action-new                              \ act
 
@@ -200,7 +200,7 @@
 
 : action-test-calc-resolve-uncertainty-needs
     \ Init action.
-    [ ' noop ] literal
+    [ ' nip ] literal
     s" rXXXX 0" string-to-stack-a
     action-new                              \ act
 
@@ -273,7 +273,7 @@
 \ update an existing square.
 : action-test-take-step-1
     \ Init action.
-    [ ' noop ] literal
+    [ ' nip ] literal
     s" rXXXX 0" string-to-stack-a
     action-new                              \ act
 
@@ -287,7 +287,7 @@
 
     cr dup .action cr
 
-    0 s" s0100" state-from-string-a s" s0101" state-from-string-a 0 0 actionstep-new
+    s" s0100" state-from-string-a s" s0101" state-from-string-a 0 0 actionstep-new
                                             \ act actstp
     swap                                    \ actstp act
     cr ." actionstep: " over .actionstep cr
@@ -321,7 +321,7 @@
 \ Create a new square.
 : action-test-take-step-2
     \ Init action.
-    [ ' noop ] literal
+    [ ' nip ] literal
     s" rXXXX 0" string-to-stack-a
     action-new                              \ act
 
@@ -335,7 +335,7 @@
 
     cr dup .action cr
 
-    0 s" s0110" state-from-string-a s" s0111" state-from-string-a 0 0 actionstep-new
+    s" s0110" state-from-string-a s" s0111" state-from-string-a 0 0 actionstep-new
                                             \ act actstp
     swap                                    \ actstp act
     cr ." actionstep: " over .actionstep cr
@@ -362,7 +362,7 @@
 \ don't create a new square, due to the alternate possible result being matched.
 : action-test-take-step-3
     \ Init action.
-    [ ' noop ] literal
+    [ ' nip ] literal
     s" rXXXX 0" string-to-stack-a
     action-new                              \ act
 
@@ -384,7 +384,9 @@
 
     cr dup .action cr
 
-    s" s0111" state-from-string-a s" s0110" state-from-string-a s" s0111" state-from-string-a 0 0 actionstep-new
+    s" s0110" state-from-string-a s" s0111" state-from-string-a 0 0 actionstep-new  \ act actstp
+    s" s0111" state-from-string-a over actionstep-set-alt-to
+
                                             \ act actstp
     swap                                    \ actstp act
     cr ." actionstep: " over .actionstep cr
@@ -424,7 +426,7 @@
 \
 : action-test-calc-minimum-corner-clusters
     \ Init action.
-    [ ' noop ] literal
+    [ ' nip ] literal
     s" rXXXX 0" string-to-stack-a
     action-new                                                      \ act
 
@@ -559,7 +561,7 @@
 
 : action-test-anchor-checks
     \ Init action.
-    [ ' noop ] literal
+    [ ' nip ] literal
     s" rXXXX 0" string-to-stack-a
     action-new                              \ act
 
@@ -652,7 +654,7 @@
 
 : action-test-atsetr-functions
     \ Init action.
-    [ ' noop ] literal
+    [ ' nip ] literal
     s" rXXXX 0" string-to-stack-a
     action-new                              \ act
 
@@ -724,7 +726,7 @@
 
 : action-test-discover-corner-needs
     \ Init action.
-    [ ' noop ] literal
+    [ ' nip ] literal
     s" rXXXX 0" string-to-stack-a
     action-new                              \ act
 

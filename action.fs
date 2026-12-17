@@ -1599,6 +1599,13 @@ action-groups-disp              cell+   constant action-function-disp           
 
     region-list-intersections-nosubs        \ act0 reg-lst'
     cr over .action-inst-ids space ." new possible regions: " dup .region-list cr
+
+    dup list-get-length                     \ act0 reg-lst' len
+    1 =                                     \ act0 reg-lst' bool
+    if
+        list-new #2 pick _action-update-corner-clusters
+    then
+
     over _action-update-possible-regions    \ act0
 
     _action-evaluate-possible-regions
@@ -2143,17 +2150,36 @@ action-groups-disp              cell+   constant action-function-disp           
     \ cr ." action-add-sample: end: " cr
 ;
 
+: action-call-function ( sta1 act0 -- r-sta )
+    assert( tos is-action? )
+    assert( nos is-state? )
+
+    \ A little cheating to help action functions work
+    \ with multiple results per state.
+
+    \ Check if a square exists for the state.
+    2dup action-find-square         \ sta1 act0, sqr1 t | f
+    if
+        square-most-recent-result   \ sta1 act0 sta-r
+        -rot                        \ sta-r sta1 act0
+    else
+        0 -rot                      \ 0 sta1 act0
+    then
+
+    action-get-function             \ sta-r sta1 xt
+    execute                         \ r-sta
+;
+
 \ Get a sample from an action.
 \ The passed state s/b the domain current state.
 : action-get-sample ( sta1 act0 -- smpl )
-    \ cr ." action-get-sample: start" cr
+    cr ." action-get-sample: start" cr
     \ Check args.
     assert( tos is-action? )
     assert( nos is-state? )
 
     2dup                    \ sta1 act0 sta1 act0
-    action-get-function     \ sta1 act0 sta1 xt
-    execute                 \ sta1 act0 r-sta
+    action-call-function    \ sta1 act0 r-sta
     rot                     \ act0 r-sta sta1
     sample-new              \ act0 smpl'
 
@@ -2177,8 +2203,7 @@ action-groups-disp              cell+   constant action-function-disp           
     assert( nos is-state? )
 
     2dup                    \ sta1 act0 sta1 act0
-    action-get-function     \ sta1 act0 sta1 xt
-    execute                 \ sta1 act0 r-sta
+    action-call-function    \ sta1 act0 r-sta
     rot                     \ act0 r-sta sta1
     sample-new              \ act0 smpl'
 
@@ -2271,27 +2296,31 @@ action-groups-disp              cell+   constant action-function-disp           
     sample-copy                                 \ smpl'
 ;
 
-: action-get-forward-steps ( from-sta1 act0 -- actstp-lst t | f )
+: action-get-forward-steps ( to-sta2 from-sta1 act0 -- actstp-lst t | f )
     \ Check args.
     assert( tos is-action? )
     assert( nos is-state? )
+    assert( 3os is-state? )
 
     \ cr ." action-get-forward-steps: start: " .stack cr
 
     \ Init return list.
-    list-new swap                       \ f-sta1 ret act0
+    list-new swap                       \ t-sta2 f-sta1 ret-lst act0
 
-    action-get-groups                   \ f-sta1 ret grp-lst
-    foreach                             \ f-sta1 ret grp-lnk grpx
-        #3 pick swap                    \ f-sta1 ret grp-lnk f-sta1 grpx
-        group-get-forward-step          \ f-sta1 ret grp-lnk, actstp t | f
+    action-get-groups                   \ t-sta2 f-sta1 ret-lst grp-lst
+    foreach                             \ t-sta2 f-sta1 ret-lst grp-lnk grpx
+        #4 pick swap                    \ t-sta2 f-sta1 ret-lst grp-lnk t-sta2 grpx
+        #4 pick swap                    \ t-sta2 f-sta1 ret-lst grp-lnk t-sta2 f-sta1 grpx
+        group-get-forward-steps         \ t-sta2 f-sta1 ret-lst grp-lnk, actstp-lst' t | f
         if
-            #2 pick                     \ f-sta1 ret grp-lnk actstp ret
-            list-push-struct            \ f-sta1 ret grp-lnk
+            dup                         \ t-sta2 f-sta1 ret-lst grp-lnk actstp-lst' actstp-lst'
+            #3 pick                     \ t-sta2 f-sta1 ret-lst grp-lnk actstp-lst' actstp-lst' ret-lst
+            list-append-struct          \ t-sta2 f-sta1 ret-lst grp-lnk acnstp-lst'
+            actionstep-list-deallocate  \ t-sta2 f-sta1 ret-lst grp-lnk
         then
     next-item
-                                        \ f-sta1 ret
-    nip                                 \ ret
+                                        \ t-sta2 f-sta1 ret-lst
+    nip nip                             \ ret-lst
 
     check-list-return
     \ cr ." action-get-forward-steps: end: " .stack cr

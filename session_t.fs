@@ -27,10 +27,11 @@
     cr ." session-test-new - Ok"
 ;
 
-: stmis-dom-0-act1-get-result ( current-state -- result )
+: stmis-dom-0-act1-get-result ( msr current-state -- result )
     \ Check arg.
     assert( tos is-state? )
 
+    swap drop
     dup state-get-number        \ csta cnum
     #1 xor                      \ csta rnum
     swap                        \ rnum csta
@@ -38,10 +39,11 @@
     state-new                   \ rsta
 ;
 
-: stmis-dom-0-act2-get-result ( current-state -- result )
+: stmis-dom-0-act2-get-result ( msr current-state -- result )
     \ Check arg.
     assert( tos is-state? )
 
+    swap drop
     dup state-get-number        \ csta cnum
     #2 xor                      \ csta rnum
     swap                        \ rnum csta
@@ -49,10 +51,11 @@
     state-new                   \ rsta
 ;
 
-: stmis-dom-0-act3-get-result ( current-state -- result )
+: stmis-dom-0-act3-get-result ( msr current-state -- result )
     \ Check arg.
     assert( tos is-state? )
 
+    swap drop
     dup state-get-number        \ csta cnum
     #4 xor                      \ csta rnum
     swap                        \ rnum csta
@@ -60,10 +63,11 @@
     state-new                   \ rsta
 ;
 
-: stmis-dom-0-act4-get-result ( current-state -- result )
+: stmis-dom-0-act4-get-result ( msr current-state -- result )
     \ Check arg.
     assert( tos is-state? )
 
+    swap drop
     dup state-get-number        \ csta cnum
     #8 xor                      \ csta rnum
     swap                        \ rnum csta

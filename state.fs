@@ -541,7 +541,7 @@ state-header-disp cell+   constant state-number-disp
 ;
 
 \ Return true if a state (tos) is between two other states, inclusive.
-: state-between? ( sta2 sta1 sta0 -- bool )
+: state-between? ( sta2 sta1 btw-sta0 -- bool )
     \ Check args.
     assert( tos is-state? )
     assert( nos is-state? )
