@@ -40,3 +40,8 @@
     then
 ;
 
+\ Return true if a list contains a single-result step that
+\ produces a given state.
+: actionstep-list-contains-1result-to-state ( sta1 actstp-lst0 -- bool )
+
+;

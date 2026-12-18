@@ -426,3 +426,37 @@ statecorr-header-disp    cell+      constant statecorr-list-disp   \ State list 
     \ Return.
     statecorr-new
 ;
+
+\ Return true if the tos statecorr is between the nos
+\ and 3os statecorrs.
+: statecorr-between? ( stac2 stac1 stac0 -- bool )
+    \ Check args.
+    assert( tos is-statecorr? )
+    assert( nos is-statecorr? )
+    assert( nos is-statecorr? )
+
+    rot statecorr-get-list list-get-links       \ stac1 stac0 stac-lnk2
+    rot statecorr-get-list list-get-links       \ stac0 stac-lnk2 stac-lnk1
+    rot statecorr-get-list list-get-links       \ stac-lnk2 stac-lnk1 stac-lnk0
+
+    begin
+        ?dup
+    while
+        #2 pick link-get-data       \ stac-lnk2 stac-lnk1 stac-lnk0 sta2-x
+        #2 pick link-get-data       \ stac-lnk2 stac-lnk1 stac-lnk0 sta2-x sta1-x
+        #2 pick link-get-data       \ stac-lnk2 stac-lnk1 stac-lnk0 sta2-x sta1-x sta0-x
+        state-between?              \ stac-lnk2 stac-lnk1 stac-lnk0 bool
+        ifnot
+            2drop drop
+            false
+            exit
+        then
+
+        rot link-get-next
+        rot link-get-next
+        rot link-get-next
+    repeat
+                                    \ stac-lnk2 stac-lnk1
+    2drop
+    true
+;

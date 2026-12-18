@@ -305,13 +305,20 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
     <
 ;
 
+: .domain-inst-id ( dom0 -- )
+    \ Check arg.
+    assert( tos is-domain? )
+
+    domain-get-inst-id
+    ." Dom: " dec.
+;
+
 \ Print a domain.
 : .domain ( dom0 -- )
     \ Check arg.
     assert( tos is-domain? )
 
-    dup domain-get-inst-id
-    cr cr ." Dom: " dec.
+    cr cr dup .domain-inst-id
 
     dup domain-get-num-bits ." num-bits: " dec. space
     dup domain-get-actions
@@ -456,11 +463,13 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
 ;
 
 \ Return a list of possible ActionSteps.
-: domain-get-forward-steps ( to-sta2 from-sta1 dom0 -- actstp-lst t | f )
+: domain-get-wanted-change-steps ( to-sta2 from-sta1 dom0 -- actstp-lst t | f )
     \ Check args.
     assert( tos is-domain? )
     assert( nos is-state? )
     assert( 3os is-state? )
+    \ cr ." domain-get-wanted-change-steps: " dup .domain-inst-id space ." from: " over .state space ." to: " #2 pick .state cr
+    assert( #2 pick #2 pick states-eq? invert )
 
     \ Init return list.
     list-new swap                       \ t-sta2 f-sta1 ret-lst' dom0
@@ -469,7 +478,7 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
     foreach                             \ t-sta2 f-sta1 ret-lst' act-lnk actx
         #4 pick swap                    \ t-sta2 f-sta1 ret-lst' act-lnk t-sta2 actx
         #4 pick swap                    \ t-sta2 f-sta1 ret-lst' act-lnk t-sta2 f-sta1 actx
-        action-get-forward-steps        \ t-sta2 f-sta1 ret-lst' act-lnk, act-stps' t | f
+        action-get-wanted-change-steps  \ t-sta2 f-sta1 ret-lst' act-lnk, act-stps' t | f
         if
             dup                         \ t-sta2 f-sta1 ret-lst' act-lnk act-stps' act-stps'
             #3 pick                     \ t-sta2 f-sta1 ret-lst' act-lnk act-stps' act-stps' ret-lst'
@@ -481,7 +490,7 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
     nip nip                             \ ret
 
     check-list-return
-    \ cr ." domain-get-forward-steps: end: " .stack cr
+    \ cr ." domain-get-wanted-change-steps: end: " .stack cr
 ;
 
 \ Return domain action needs, if any.

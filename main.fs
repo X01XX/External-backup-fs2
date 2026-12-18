@@ -1,3 +1,7 @@
+\ For use outside of the GPL 3.0 license,
+\ except for memory management functions,
+\ contact the Wisconsin Alumni Research Foundation (WARF).
+
 \ Struct IDs.
 \
 \ Each number is prime, 5 digits, and fits within 16 bits.
@@ -33,7 +37,7 @@
 \ DefRegDefParts    DefRegCongParts
 \ 31973             53173
 \
-\ Struct ids not yet used:
+\ Changes
 \ 53171
 
 \ Start a clean vocabulary.
@@ -70,6 +74,7 @@ include tokenlist.fs
 include maskcorr.fs
 
 include region.fs
+include changes.fs
 include statelist.fs
 
 include statecorr.fs
@@ -145,10 +150,10 @@ include regioncorrlist_t.fs
 include square_t.fs
 include corner_t.fs
 include maskcorr_t.fs
-\ include need_t.fs
 include cornerlist_t.fs
 include cornertemplate_t.fs
 include squarelist_t.fs
+include changes_t.fs
 
 include action_t.fs
 include group_t.fs
@@ -186,6 +191,7 @@ include randompick_t.fs
 #0050 defregcts-mma-init
 #0050 defregdefparts-mma-init
 #0050 defregcongparts-mma-init
+#0050 changes-mma-init
 
 cr cr
 
@@ -224,6 +230,7 @@ list-new to structinfo-list-store
 ' noop  ' noop  ' noop          ' noop                  ' defregcts-deallocate    ' .defregcts      s" DefRegCts"     defregcts-mma     defregcts-struct-id       structinfo-new structinfo-list-store-push-end
 ' noop  ' noop  ' noop          ' noop                  ' defregdefparts-deallocate    ' .defregdefparts      s" DefRegDefParts"     defregdefparts-mma     defregdefparts-struct-id       structinfo-new structinfo-list-store-push-end
 ' noop  ' noop  ' noop          ' noop                  ' defregcongparts-deallocate    ' .defregcongparts      s" DefRegCongParts"     defregcongparts-mma     defregcongparts-struct-id       structinfo-new structinfo-list-store-push-end
+' noop  ' noop  ' noop          ' changes-from-string   ' changes-deallocate    ' .changes      s" Changes"     changes-mma     changes-struct-id       structinfo-new structinfo-list-store-push-end
 
 : main
     \ Make valued-regioncorrs list.
@@ -298,6 +305,7 @@ list-new to structinfo-list-store
 
     region-tests
     region-list-tests
+    changes-tests
     regioncorr-tests
     regioncorr-list-tests
 

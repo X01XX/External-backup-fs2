@@ -1626,7 +1626,7 @@ action-groups-disp              cell+   constant action-function-disp           
         list-new
         tuck list-push-struct                                       \ act0 m-lst
     else
-        dup action-get-nadj-pairs                                   \ act0 pr-lst
+        dup action-get-adj-pairs                                    \ act0 pr-lst
         region-list-calc-possible-regions-from-incompatible-pairs   \ act0 adj-new'
     then
 
@@ -2296,34 +2296,45 @@ action-groups-disp              cell+   constant action-function-disp           
     sample-copy                                 \ smpl'
 ;
 
-: action-get-forward-steps ( to-sta2 from-sta1 act0 -- actstp-lst t | f )
+\ Return actionsteps that make part of a wanted change.
+\ Changes that are unwanted may be included with the wanted changes,
+\ dup to two-result actions, or multiple-bit changes.
+: action-get-wanted-change-steps ( to-sta2 from-sta1 act0 -- actstp-lst t | f )
     \ Check args.
     assert( tos is-action? )
     assert( nos is-state? )
     assert( 3os is-state? )
+    \ cr ." action-get-wanted-change-steps: " dup .action-inst-ids space ." from: " over .state space ." to: " #2 pick .state cr
+    assert( #2 pick #2 pick states-eq? invert )
+
+    \ Calc needed changes.
+    rot                                 \ f-sta1 act0 t-sta2
+    #2 pick                             \ f-sta1 act0 t-sta2 f-sta1
+    changes-new-state-to-state -rot     \ cngs' f-sta1 act0
 
     \ cr ." action-get-forward-steps: start: " .stack cr
 
     \ Init return list.
-    list-new swap                       \ t-sta2 f-sta1 ret-lst act0
+    list-new swap                       \ cngs' f-sta1 ret-lst act0
 
-    action-get-groups                   \ t-sta2 f-sta1 ret-lst grp-lst
-    foreach                             \ t-sta2 f-sta1 ret-lst grp-lnk grpx
-        #4 pick swap                    \ t-sta2 f-sta1 ret-lst grp-lnk t-sta2 grpx
-        #4 pick swap                    \ t-sta2 f-sta1 ret-lst grp-lnk t-sta2 f-sta1 grpx
-        group-get-forward-steps         \ t-sta2 f-sta1 ret-lst grp-lnk, actstp-lst' t | f
+    action-get-groups                   \ cngs' f-sta1 ret-lst grp-lst
+    foreach                             \ cngs' f-sta1 ret-lst grp-lnk grpx
+        #4 pick swap                    \ cngs' f-sta1 ret-lst grp-lnk cngs' grpx
+        #4 pick swap                    \ cngs' f-sta1 ret-lst grp-lnk cngs' f-sta1 grpx
+        group-get-wanted-change-steps   \ cngs' f-sta1 ret-lst grp-lnk, actstp-lst' t | f
         if
-            dup                         \ t-sta2 f-sta1 ret-lst grp-lnk actstp-lst' actstp-lst'
-            #3 pick                     \ t-sta2 f-sta1 ret-lst grp-lnk actstp-lst' actstp-lst' ret-lst
-            list-append-struct          \ t-sta2 f-sta1 ret-lst grp-lnk acnstp-lst'
-            actionstep-list-deallocate  \ t-sta2 f-sta1 ret-lst grp-lnk
+            dup                         \ cngs' f-sta1 ret-lst grp-lnk actstp-lst' actstp-lst'
+            #3 pick                     \ cngs' f-sta1 ret-lst grp-lnk actstp-lst' actstp-lst' ret-lst
+            list-append-struct          \ cngs' f-sta1 ret-lst grp-lnk acnstp-lst'
+            actionstep-list-deallocate  \ cngs' f-sta1 ret-lst grp-lnk
         then
     next-item
-                                        \ t-sta2 f-sta1 ret-lst
-    nip nip                             \ ret-lst
+                                        \ cngs' f-sta1 ret-lst
+    nip                                 \ cngs' ret-lst
+    swap changes-deallocate             \ ret-lst
 
     check-list-return
-    \ cr ." action-get-forward-steps: end: " .stack cr
+    \ cr ." action-get-wanted-change-steps: end: " .stack cr
 ;
 
 \ Set the action and domain ids of a list of needs.

@@ -625,16 +625,24 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     begin
         ?dup
     while
+        \ Check a pair of states for one domain.
         #2 pick link-get-data                           \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk g-stax
         #2 pick link-get-data                           \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk g-stax f-stax
-        #2 pick link-get-data                           \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk g-stax f-stax domx
 
-        \ Get/Store options
-        domain-get-forward-steps                        \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk, actstp-lst' t | f
+        \ Check if any change is needed for this pair.
+        2dup states-eq?                                 \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk g-stax f-stax bool
         if
-            dup                                         \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk actstp-lst' actstp-lst'
-            #5 pick list-append-struct                  \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk actstp-lst'
-            actionstep-list-deallocate                  \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk
+            2drop                                       \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk
+        else
+            #2 pick link-get-data                       \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk g-stax f-stax domx
+
+            \ Get/Store options
+            domain-get-wanted-change-steps              \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk, actstp-lst' t | f
+            if
+                dup                                     \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk actstp-lst' actstp-lst'
+                #5 pick list-append-struct              \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk actstp-lst'
+                actionstep-list-deallocate              \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk
+            then
         then
 
         rot link-get-next
@@ -672,23 +680,24 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
         statecorr-insert-state                          \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx stac-nxt'
 
         \ Check if step result is in the avoid list.
-        dup                                             \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx stac-nxt' stac-nxt'
-        #8 pick                                         \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx stac-nxt' stac-nxt' avd-lst
-        regioncorr-list-stac-in?                        \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx stac-nxt' bool
+\        dup                                             \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx stac-nxt' stac-nxt'
+\        #8 pick                                         \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx stac-nxt' stac-nxt' avd-lst
+\        regioncorr-list-stac-in?                        \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx stac-nxt' bool
 
-        \ Check bool, any true leads to exclusion.
+        \ Check if step is between to and from.
+        #9 pick #9 pick #2 pick                         \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx stac-nxt' gstac2 fstac1 stac-nxt'
+        statecorr-between?                              \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx stac-nxt' bool
         if                                              \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx stac-nxt'
-            statecorr-deallocate                        \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx
-            drop                                        \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk
-        else                                            \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx stac-nxt'
             \ Make a PlanStep.
             swap                                        \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk stac-nxt' actstpx
             #8 pick statecorr-copy swap                 \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk stac-nxt' fstac1' actstpx
             planstep-new                                \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk plnstp
             #2 pick                                     \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk plnstp opt-lst2'
             list-push-struct                            \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk
+        else
+            statecorr-deallocate                        \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx
+            drop                                        \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk
         then
-
     next-item
                                                         \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2'
 

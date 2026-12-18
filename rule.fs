@@ -270,6 +270,7 @@ rule-m11-disp    cell+  constant rule-m10-disp      \ 1->0 mask mask.
 \
 \ Otherwise, generate a rule from the string.
 \ Like s" 00/01/11/10/X0/x0/X1/x1/XX/xx/Xx/xX/" rule-from-string
+\ The right-most character is required.
 : rule-from-string ( c-addr u -- rul t | f )
 
     \ Try early exit, if possible.
@@ -845,4 +846,34 @@ rule-m11-disp    cell+  constant rule-m10-disp      \ 1->0 mask mask.
     masks-eq?                   \ m10' bool
     swap mask-deallocate        \ bool
     \ cr ." rule-superset?: exit 4: " dup .bool cr
+;
+
+\ Return true if a rule contains at least one change.
+: rule-includes-at-least-one-change? ( cngs1 rul0 -- bool )
+    \ Check args.
+    assert( tos is-rule? )
+    assert( nos is-changes? )
+    \ cr ." rule-includes-at-least-one-change?: start: " dup .rule space over .changes
+
+    \ Check 0->1.
+    over changes-get-m01            \ cngs1 rul0 c-m01
+    over rule-get-m01               \ cngs1 rul0 c-m01 r-m01
+    mask-and                        \ cngs1 rul0 a-m01'
+    dup mask-is-zero?               \ cngs1 rul0 a-m01' bool
+    swap mask-deallocate            \ cngs1 rul0 bool
+    ifnot
+        2drop
+        \ space ." t" cr
+        true
+        exit
+    then
+
+    \ Check 1->0.
+    rule-get-m10                    \ cngs1 r-m10
+    swap changes-get-m10            \ r-m10 c-m10
+    mask-and                        \ a-m10'
+    dup mask-is-zero?               \ a-m10' bool
+    swap mask-deallocate            \ bool
+    invert
+    \ space dup .bool cr
 ;
