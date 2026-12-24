@@ -251,7 +251,7 @@
                         \ Save pair.
                         region-new          \ mpn inc-lst sqr-lnk bool1 nxt-lnk regx'
                         #4 pick             \ mpn inc-lst sqr-lnk bool1 nxt-lnk regx' inc-lst
-                        region-list-push    \ mpn inc-lst sqr-lnk bool1 nxt-lnk
+                        list-push-struct    \ mpn inc-lst sqr-lnk bool1 nxt-lnk
                     else
                         2drop
                     then

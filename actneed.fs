@@ -101,6 +101,10 @@ actneed-target-disp    cell+   constant actneed-info-disp       \ Zero, or a Tok
 
 \ Set the actneed target field.
 : _actneed-set-target ( targ1 ned0 -- )
+    \ Check args.
+    assert( tos is-actneed? )
+    assert( nos is-state? )
+    assert( tos actneed-target-disp + @ 0= )
 
     actneed-target-disp +   \ Add offset.
     !struct                 \ Set the field.
@@ -130,16 +134,22 @@ actneed-target-disp    cell+   constant actneed-info-disp       \ Zero, or a Tok
 
 \ Set actneed info field, may be zero or token instance.
 : _actneed-set-info ( tkn ned -- )
+    \ Check arg.
+    assert( tos is-actneed? )
+    assert( nos is-token? )
+    assert( tos actneed-info-disp + @ 0= )
+
     actneed-info-disp +
-    over 0=
-    if
-        !
-    else
-        !struct
-    then
+    !struct
 ;
 
 \ End accessors.
+
+\ Allocate a new actneed, field values will be zero.
+: actneed-allocate ( -- actned )
+    actneed-struct-id actneed-mma   \ id mma
+    struct-allocate                 \ actned
+;
 
 \ Create a actneed given:
 \ A Domain instance id.
@@ -157,15 +167,21 @@ actneed-target-disp    cell+   constant actneed-info-disp       \ Zero, or a Tok
     assert( 5os 0= if true else 5os is-token? then )
 
     \ Allocate instance.
-    actneed-struct-id actneed-mma
-    struct-allocate                 \  tkn4 targ3 typ2 act-id1 dom-id0 ned
+    actneed-allocate                 \  tkn4 targ3 typ2 act-id1 dom-id0 ned
 
     \ Store fields.
     tuck actneed-set-dom-inst-id    \ tkn4 targ3 typ2 act-id1 ned
     tuck actneed-set-act-inst-id    \ tkn4 targ3 typ2 ned
     tuck _actneed-set-type          \ tkn4 targ3 ned
-    tuck _actneed-set-target        \ tkn4
-    tuck _actneed-set-info          \ ned
+    tuck _actneed-set-target        \ tkn4 ned
+
+    \ Set token, if its not zero.
+    swap dup 0=                     \ ned tkn4 bool
+    if
+        drop
+    else
+        over _actneed-set-info       \ ned
+    then
 ;
 
 : .actneed-dom-act-targ ( actned -- )

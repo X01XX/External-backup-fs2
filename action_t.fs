@@ -269,7 +269,7 @@
     cr ." action-test-calc-resolve-uncertainty-needs - Ok"
 ;
 
-\ Take an actionstep that produces an unexpected result,
+\ Take an actstep that produces an unexpected result,
 \ update an existing square.
 : action-test-take-step-1
     \ Init action.
@@ -287,10 +287,10 @@
 
     cr dup .action cr
 
-    s" s0100" state-from-string-a s" s0101" state-from-string-a 0 0 actionstep-new
+    s" s0100" state-from-string-a s" s0101" state-from-string-a 0 0 actstep-new
                                             \ act actstp
     swap                                    \ actstp act
-    cr ." actionstep: " over .actionstep cr
+    cr ." actstep: " over .actstep cr
 
     2dup action-take-step                   \ actstp act smpl'
 
@@ -309,7 +309,7 @@
     state-deallocate
     sample-deallocate
     action-deallocate
-    actionstep-deallocate
+    actstep-deallocate
 
     \ Check for memory leaks.
     check-project-deallocated
@@ -317,7 +317,7 @@
     cr ." action-test-take-step-1 - Ok"
 ;
 
-\ Take an actionstep that produces an unexpected result,
+\ Take an actstep that produces an unexpected result,
 \ Create a new square.
 : action-test-take-step-2
     \ Init action.
@@ -335,10 +335,10 @@
 
     cr dup .action cr
 
-    s" s0110" state-from-string-a s" s0111" state-from-string-a 0 0 actionstep-new
+    s" s0110" state-from-string-a s" s0111" state-from-string-a 0 0 actstep-new
                                             \ act actstp
     swap                                    \ actstp act
-    cr ." actionstep: " over .actionstep cr
+    cr ." actstep: " over .actstep cr
 
     2dup action-take-step                   \ actstp act smpl'
 
@@ -350,7 +350,7 @@
     \ Deallocate.
     sample-deallocate
     action-deallocate
-    actionstep-deallocate
+    actstep-deallocate
 
     \ Check for memory leaks.
     check-project-deallocated
@@ -358,7 +358,7 @@
     cr ." action-test-take-step-2 - Ok"
 ;
 
-\ Take an actionstep that produces an unexpected result,
+\ Take an actstep that produces an unexpected result,
 \ don't create a new square, due to the alternate possible result being matched.
 : action-test-take-step-3
     \ Init action.
@@ -384,12 +384,12 @@
 
     cr dup .action cr
 
-    s" s0110" state-from-string-a s" s0111" state-from-string-a 0 0 actionstep-new  \ act actstp
-    s" s0111" state-from-string-a over actionstep-set-alt-to
+    s" s0110" state-from-string-a s" s0111" state-from-string-a 0 0 actstep-new \ act actstp
+    s" s0111" state-from-string-a over actstep-set-alt-to
 
                                             \ act actstp
     swap                                    \ actstp act
-    cr ." actionstep: " over .actionstep cr
+    cr ." actstep: " over .actstep cr
 
     2dup action-take-step                   \ actstp act smpl'
 
@@ -401,7 +401,7 @@
     \ Deallocate.
     sample-deallocate
     action-deallocate
-    actionstep-deallocate
+    actstep-deallocate
 
     \ Check for memory leaks.
     check-project-deallocated

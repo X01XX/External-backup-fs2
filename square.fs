@@ -128,6 +128,7 @@ square-samples-disp     cell+   constant square-rules-disp      \ A list of 0, 1
     \ Check args.
     assert( tos is-square? )
     assert( nos is-sample-list? )
+    assert( tos square-samples-disp + @ 0= )
     over list-get-length #4 > abort" rule list too long?"
 
     square-samples-disp +
@@ -153,6 +154,12 @@ square-samples-disp     cell+   constant square-rules-disp      \ A list of 0, 1
 
 \ End accessors.
 
+\ Allocate a new square, field values will be zero.
+: square-allocate ( -- sqr )
+    square-struct-id square-mma \ id mma
+    struct-allocate             \ sqr
+;
+
 \ Return a new square, given a state and a sample.
 : square-new    ( smpl -- sqr )
     \ Check args.
@@ -171,8 +178,7 @@ square-samples-disp     cell+   constant square-rules-disp      \ A list of 0, 1
     list-push-struct                \ rul-lst smpl-lst
 
     \ Allocate instance.
-    square-struct-id square-mma
-    struct-allocate                 \ rul-lst smpl-lst sqr
+    square-allocate                 \ rul-lst smpl-lst sqr
 
     \ Set header fields.
     1 over _square-set-pn

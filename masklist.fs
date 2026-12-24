@@ -42,24 +42,6 @@
 
 ' mask-list-deallocate to mask-list-deallocate-xt
 
-\ Push a mask to a mask-list.
-: mask-list-push ( reg1 list0 -- )
-    \ Check args.
-    assert( tos is-mask-list? )
-    assert( nos is-mask? )
-
-    list-push-struct
-;
-
-\ Push a mask to the end of a mask-list.
-: mask-list-push-end ( reg1 list0 -- )
-    \ Check args.
-    assert( tos is-mask-list? )
-    assert( nos is-mask? )
-
-    list-push-end-struct
-;
-
 \ Return a mask-list from a string.
 : mask-list-from-string ( c-addr u -- reg-lst t | f )
     list-from-string-xt execute \ lst t | f

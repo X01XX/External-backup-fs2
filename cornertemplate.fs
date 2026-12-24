@@ -82,6 +82,7 @@ cornertemplate-congruent-regions-disp   cell+   constant cornertemplate-intersec
     \ Check args.
     assert( tos is-cornertemplate? )
     assert( nos is-region? )
+    assert( tos cornertemplate-intersection-disp + @ 0= )
 
     \ Store list
     cornertemplate-intersection-disp +  \ Add offset.
@@ -102,6 +103,7 @@ cornertemplate-congruent-regions-disp   cell+   constant cornertemplate-intersec
     \ Check args.
     assert( tos is-cornertemplate? )
     assert( nos is-region-list? )
+    assert( tos cornertemplate-congruent-regions-disp + @ 0= )
 
     \ Store list
     cornertemplate-congruent-regions-disp + \ Add offset.
@@ -122,6 +124,7 @@ cornertemplate-congruent-regions-disp   cell+   constant cornertemplate-intersec
     \ Check args.
     assert( tos is-cornertemplate? )
     assert( nos is-region? )
+    assert( tos cornertemplate-defining-region-disp + @ 0= )
 
     \ Store list
     cornertemplate-defining-region-disp +   \ Add offset.
@@ -129,6 +132,12 @@ cornertemplate-congruent-regions-disp   cell+   constant cornertemplate-intersec
 ;
 
 \ End accessors.
+
+\ Allocate a new cornertemplate, field values will be zero.
+: cornertemplate-allocate ( -- ct )
+    cornertemplate-struct-id cornertemplate-mma \ id mma
+    struct-allocate                             \ ct
+;
 
 \ Create a cornertemplate from a region and region-list.
 : cornertemplate-new ( reg-lst2 int-reg1 def-reg0 -- ct t | f )
@@ -153,8 +162,7 @@ cornertemplate-congruent-regions-disp   cell+   constant cornertemplate-intersec
     then
 
     \ Allocate instance.
-    cornertemplate-struct-id cornertemplate-mma
-    struct-allocate                             \ reg-lst2 int-reg1 def-reg0 ct
+    cornertemplate-allocate                     \ reg-lst2 int-reg1 def-reg0 ct
 
     \ Store fields.
     tuck _cornertemplate-set-defining-region    \ reg-lst2 int-reg1 ct

@@ -60,12 +60,17 @@ integer-header-disp  cell+  constant integer-number-disp  \ A number.
 
 \ End accessors.
 
+\ Allocate a new integer, field values will be zero.
+: integer-allocate ( -- int )
+    integer-struct-id integer-mma   \ id mma
+    struct-allocate                 \ int
+;
+
 \ Create a integer from two states on the stack.
 : integer-new ( num0 -- int )
 
     \ Allocate instance.
-    integer-struct-id integer-mma   \ num0 id mma
-    struct-allocate                 \ num0 int
+    integer-allocate                \ num0 int
 
     \ Store number.
     tuck integer-set-number         \ int

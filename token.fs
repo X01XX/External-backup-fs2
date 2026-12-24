@@ -97,6 +97,12 @@ token-header-disp cell+ constant token-string-disp
     repeat
 ;
 
+\ Allocate a new token, field values will be zero.
+: token-allocate ( -- tkn )
+    token-struct-id token-mma   \ id mma
+    struct-allocate             \ tkn
+;
+
 \ Return a new token struct instance address, with given data value.
 \ An empty string, or a string of spaces, will return false.
 : token-new ( c-addr u -- tkn t | f )
@@ -117,8 +123,7 @@ token-header-disp cell+ constant token-string-disp
         exit
     then
 
-    token-struct-id token-mma
-    struct-allocate             \ c-addr u tkn
+    token-allocate              \ c-addr u tkn
 
     \ Store string.
     -rot                        \ tkn c-addr u

@@ -235,25 +235,35 @@ array-end-disp      cell+   constant array-items-disp   \ The start of the array
 
 \ Run like: <struct name>-mma mma-allocate
 : mma-allocate ( mma-addr -- item-addr )
+    \ Save instance size in cells.
+    dup mma-get-item-size cell /    \ mma-addr cells
+    swap                            \ cells mma-addr
+
     \ Get item from stack.
-    dup _mma-get-stack              \ a-addr s-addr
-    dup stack-pop                   \ a-addr s-addr item-addr
+    dup _mma-get-stack              \ cells a-addr s-addr
+    dup stack-pop                   \ cells a-addr s-addr item-addr
 
     \ Inc allocation counter.
     #2 pick _mma-inc-num-allocations
 
     \ Check min free
-    swap stack-get-num-on-stack     \ a-addr item-addr num
-    dup                             \ a-addr item-addr num num
-    #3 pick mma-get-min-free        \ a-addr i-addr num num min-f
-    <                               \ a-addr i-addr num flag
-    if                              \ a-addr i-addr num
+    swap stack-get-num-on-stack     \ cells a-addr item-addr num
+    dup                             \ cells a-addr item-addr num num
+    #3 pick mma-get-min-free        \ cells a-addr i-addr num num min-f
+    <                               \ cells a-addr i-addr num flag
+    if                              \ cells a-addr i-addr num
         \ Update min free
-        rot                         \ i-addr num a-addr
-        _mma-set-min-free           \ i-addr
-    else                            \ a-addr i-addr num
-        drop nip                    \ i-addr
+        rot                         \ cells i-addr num a-addr
+        _mma-set-min-free           \ cells i-addr
+    else                            \ cells a-addr i-addr num
+        drop nip                    \ cells i-addr
     then
+
+    \ Zero out instance.
+    swap 0                          \ i-addr cells 0
+    do
+        0 over i cell * + !
+    loop
 ;
 
 \ Create something like: 0 value <struct name>-mma

@@ -83,18 +83,13 @@
 ' xtabort value .action-xt
 
 
-' xtabort value actionstep-list-push-xt
+' xtabort value actstep-new-xt
 
-' xtabort value actionstep-new-xt
+' xtabort value actstep-set-forward-xt
 
-' xtabort value actionstep-set-forward-xt
+' xtabort value actstep-set-number-unwanted-changes-xt
 
-' xtabort value actionstep-set-number-unwanted-changes-xt
-
-' xtabort value .actionstep-xt
-
-' xtabort value region-list-push-xt
-
+' xtabort value .actstep-xt
 
 ' xtabort value .regioncorrrate-xt
 
@@ -209,4 +204,7 @@
 
 ' xtabort value struct-lists-eq-any-order?-xt
 
+' xtabort value rule-list-deallocate-xt
+
+' xtabort value rule-list-append-nosubs-xt
 

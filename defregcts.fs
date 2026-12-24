@@ -51,6 +51,7 @@ defregcts-region-disp cell+ constant defregcts-cts-disp     \ A list of corner t
     \ Check args.
     assert( tos is-defregcts? )
     assert( nos is-region? )
+    assert( tos defregcts-region-disp + @ 0= )
 
     \ Store list
     defregcts-region-disp + \ Add offset.
@@ -71,6 +72,7 @@ defregcts-region-disp cell+ constant defregcts-cts-disp     \ A list of corner t
     \ Check args.
     assert( tos is-defregcts? )
     assert( nos is-cornertemplate-list? )
+    assert( tos defregcts-cts-disp + @ 0= )
 
     \ Store list
     defregcts-cts-disp +    \ Add offset.
@@ -79,19 +81,24 @@ defregcts-region-disp cell+ constant defregcts-cts-disp     \ A list of corner t
 
 \ End accessors.
 
+\ Allocate a new defregcts, field values will be zero.
+: defregcts-allocate ( -- dfrgcts )
+    defregcts-struct-id defregcts-mma   \ id mma
+    struct-allocate                     \ dfrgcts
+;
+
 \ Create a defregcts from a region and  corner templates list.
-: defregcts-new ( cts-lst1 reg0 -- dfprcts )
+: defregcts-new ( cts-lst1 reg0 -- dfrgcts )
     \ Check arg.
     assert( tos is-region? )
     assert( nos is-cornertemplate-list? )
 
     \ Allocate instance.
-    defregcts-struct-id defregcts-mma
-    struct-allocate             \ cts-lst1 reg0 defregcts
+    defregcts-allocate          \ cts-lst1 reg0 dfrgcts
 
     \ Store fields.
-    tuck _defregcts-set-region  \ cts-lst1 defregcts
-    tuck _defregcts-set-cts     \ defregcts
+    tuck _defregcts-set-region  \ cts-lst1 dfrgcts
+    tuck _defregcts-set-cts     \ dfrgcts
 ;
 
 \ Print a defregcts instance.
@@ -108,21 +115,21 @@ defregcts-region-disp cell+ constant defregcts-cts-disp     \ A list of corner t
 ;
 
 \ Deallocate the given defregcts, if its use count is 1 or 0.
-: defregcts-deallocate ( defregcts0 -- )
+: defregcts-deallocate ( dfrgcts0 -- )
     \ Check arg type, and double deallocation.
     assert( tos is-defregcts? )
     \ cr ." defregcts-deallocate: "  cr
 
-    dup struct-get-use-count            \ defregcts0 count
+    dup struct-get-use-count            \ dfrgcts0 count
     dup 0< abort" invalid use count"
 
     #2 <
     if
         \ Deallocate fields.
-        dup defregcts-get-region        \ defregcts0 reg
+        dup defregcts-get-region        \ dfrgcts0 reg
         region-deallocate
 
-        dup defregcts-get-cts           \ defregcts0 ct-lst
+        dup defregcts-get-cts           \ dfrgcts0 ct-lst
         cornertemplate-list-deallocate
 
         \ Deallocate instance.
@@ -164,7 +171,7 @@ defregcts-region-disp cell+ constant defregcts-cts-disp     \ A list of corner t
 ;
 
 \ Return corner from a state that matches any cornertemplates.
-: defreg-corner-from-state ( sta1 dfregcts -- crn t | f )
+: defreg-corner-from-state ( sta1 dfrgcts -- crn t | f )
     \ Check args.
     assert( tos is-defregcts? )
     assert( nos is-state? )

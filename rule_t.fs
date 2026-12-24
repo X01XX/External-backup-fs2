@@ -98,7 +98,113 @@
     cr ." rule-test-intersection - Ok"
 ;
 
+: rule-test-calc-regions
+    s" 00/01/11/10/XX/Xx/X1/X0/" rule-from-string-a     \ rul1
+    dup rule-calc-initial-region            \ rul1 i-reg
+    cr ." Initial region: " dup .region cr
+
+    over rule-calc-result-region            \ rul1 i-reg ri-reg
+    cr ." Result region:  " dup .region cr
+
+    \ Deallocate.
+    region-deallocate
+    region-deallocate
+    rule-deallocate
+
+        \ Check for memory leaks.
+    check-project-deallocated
+
+    cr ." rule-test-calc-regions - Ok"
+;
+
+: rule-test-subtract-regions
+    \ Test 1.
+    s" rx0x1 01/xx/10/Xx/" string-to-stack-a    \ reg rul
+    2dup rule-subtract-from-initial-region      \ reg rul, rul-lst t | f
+    invert abort" subtract failed?"
+
+    cr ." results: " dup .rule-list cr
+
+    \ Check results.
+    s" (01/XX/10/01/ 01/11/10/Xx/)" list-from-string-a   \ reg rul rul-lst tst-lst
+    2dup struct-lists-eq-any-order?                     \ reg rul rul-lst tst-lst bool
+    invert abort" unexpected result?"
+
+    \ Deallocate.
+    rule-list-deallocate
+    rule-list-deallocate
+    rule-deallocate
+    region-deallocate
+
+    \ Test 2.
+    s" rx0x1 01/xx/10/Xx/" string-to-stack-a    \ reg rul
+    2dup rule-subtract-from-result-region       \ reg rul, rul-lst t | f
+    invert abort" subtract failed?"
+
+    cr ." results: " dup .rule-list cr
+
+    \ Check results.
+    s" (01/XX/10/10/ 01/11/10/Xx/)" list-from-string-a  \ reg rul rul-lst tst-lst
+    2dup struct-lists-eq-any-order?                     \ reg rul rul-lst tst-lst bool
+    invert abort" unexpected result?"
+
+    \ Deallocate.
+    rule-list-deallocate
+    rule-list-deallocate
+    rule-deallocate
+    region-deallocate
+
+    \ Test 3.
+    s" rx0x1 01/xx/10/Xx/" string-to-stack-a    \ reg rul
+    2dup rule-avoid-region                      \ reg rul, rul-lst t | f
+    invert abort" subtract failed?"
+
+    cr ." results: " dup .rule-list cr
+
+    \ Check results.
+    s" (01/11/10/Xx/)" list-from-string-a               \ reg rul rul-lst tst-lst
+    2dup struct-lists-eq-in-order?                      \ reg rul rul-lst tst-lst bool
+    invert abort" unexpected result?"
+
+    \ Deallocate.
+    rule-list-deallocate
+    rule-list-deallocate
+    rule-deallocate
+    region-deallocate
+
+    \ Check for memory leaks.
+    check-project-deallocated
+
+    cr ." rule-test-subtract-regions - Ok"
+;
+
+: rule-test-within-region
+    s" rxxx1 01/xx/10/XX/" string-to-stack-a    \ reg rul
+    2dup rule-within-region                     \ reg rul, rul2 t | f
+    invert abort" within failed?"
+
+    cr ." results: " dup .rule cr
+
+    \ Check results.
+    s" 01/XX/10/11/" rule-from-string-a         \ reg rul rul2 tst-rul
+    2dup rules-eq?                              \ reg rul rul2 tst-rul bool
+    invert abort" rules ne?"
+
+    \ Deallocate.
+    rule-deallocate
+    rule-deallocate
+    rule-deallocate
+    region-deallocate
+
+    \ Check for memory leaks.
+    check-project-deallocated
+
+    cr ." rule-test-within-region - Ok"
+;
+
 : rule-tests
     rule-test-union
     rule-test-intersection
+    rule-test-calc-regions
+    rule-test-within-region
 ;

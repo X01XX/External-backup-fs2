@@ -55,6 +55,7 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
     \ Check arg.
     assert( tos is-domain? )
     assert( nos is-action-list? )
+    assert( tos domain-actions-disp + @ 0= )
 
     domain-actions-disp +   \ Add offset.
     !struct                 \ Set the field.
@@ -170,6 +171,7 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
 : _domain-set-max-region ( reg1 dom0 -- )
     \ Check args.
     assert( tos is-domain? )
+    assert( tos domain-max-region-disp + @ 0= )
 
     domain-max-region-disp +    \ Add offset.
     !struct                     \ Set the field.
@@ -190,6 +192,7 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
 : _domain-set-all-bits-mask ( msk1 dom0 -- )
     \ Check args.
     assert( tos is-domain? )
+    assert( tos domain-all-bits-mask-disp + @ 0= )
 
     domain-all-bits-mask-disp +    \ Add offset.
     !struct                        \ Set the field.
@@ -210,12 +213,19 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
 : _domain-set-ms-bit-mask ( msk1 dom0 -- )
     \ Check args.
     assert( tos is-domain? )
+    assert( tos domain-ms-bit-mask-disp + @ 0= )
 
     domain-ms-bit-mask-disp +   \ Add offset.
     !struct                     \ Set the field.
 ;
 
 \ End accessors.
+
+\ Allocate a new domain, field values will be zero.
+: domain-allocate ( -- dom )
+    domain-struct-id domain-mma \ id mma
+    struct-allocate             \ dom
+;
 
 \ Create a domain, given the number of bits to be used.
 \
@@ -229,8 +239,7 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
     assert( tos is-valid-num-bits? )
 
     \ Allocate instance.
-    domain-struct-id domain-mma     \ nb0 mma
-    struct-allocate                 \ nb0 dom
+    domain-allocate                 \ nb0 dom
 
     \ Set num bits.
     2dup                            \ nb0 dom nb0 dom
@@ -417,13 +426,13 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
     true
 ;
 
-\ Take an actionstep for a domain.
-: domain-take-actionstep ( actstp1 dom0 -- )
+\ Take an actstep for a domain.
+: domain-take-actstep ( actstp1 dom0 -- )
      \ Check args.
     assert( tos is-domain? )
-    assert( nos is-actionstep? )
+    assert( nos is-actstep? )
 
-    over actionstep-get-act-inst-id \ actstp1 dom0 act-id
+    over actstep-get-act-inst-id    \ actstp1 dom0 act-id
     over domain-find-action         \ actstp1 dom0, actx t | f
     invert abort" action not found?"
 
@@ -450,8 +459,8 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
 
 ' domain-get-number-actions to domain-get-number-actions-xt
 
-\ Return an act0 actionstep.
-: domain-calc-act0-actionstep ( from-sta1 dom0 -- actstp )
+\ Return an act0 actstep.
+: domain-calc-act0-actstep ( from-sta1 dom0 -- actstp )
     \ Check args.
     assert( tos is-domain? )
     assert( nos is-state? )
@@ -459,10 +468,10 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
     over swap                   \ t-sta f-sta1 dom0
     0 swap                      \ t-sta f-sta1 act-id dom0
     domain-get-inst-id          \ t-sta f-sta1 act-id dom-id
-    actionstep-new              \ actstp
+    actstep-new                 \ actstp
 ;
 
-\ Return a list of possible ActionSteps.
+\ Return a list of possible actsteps.
 : domain-get-wanted-change-steps ( to-sta2 from-sta1 dom0 -- actstp-lst t | f )
     \ Check args.
     assert( tos is-domain? )
@@ -483,7 +492,7 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
             dup                         \ t-sta2 f-sta1 ret-lst' act-lnk act-stps' act-stps'
             #3 pick                     \ t-sta2 f-sta1 ret-lst' act-lnk act-stps' act-stps' ret-lst'
             list-append-struct          \ t-sta2 f-sta1 ret-lst' act-lnk act-stps'
-            actionstep-list-deallocate  \ t-sta2 f-sta1 ret-lst' act-lnk
+            actstep-list-deallocate     \ t-sta2 f-sta1 ret-lst' act-lnk
         then
     next-item
                                         \ to-sta2 f-sta1 ret-lst'
@@ -524,4 +533,15 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
     \ Get sample.
     swap                            \ act dom
     domain-take-sample              \
+;
+
+\ Return a list of forward steps from nos to 3os.
+: domain-get-forward-steps ( to-sta2 from-sta1 dom0 -- stp-lst t | f )
+    assert( tos is-domain? )
+    assert( nos is-state? )
+    assert( 3os is-state? )
+    assert( #2 pick #2 pick states-eq? invert )
+
+    domain-get-actions              \ to-sta2 from-sta1 act-lst
+    action-list-get-forward-steps   \ stp-lst t | f
 ;

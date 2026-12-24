@@ -181,6 +181,12 @@ structinfo-from-list-xt-disp    cell+   constant structinfo-name-disp           
 
 \ End accessors.
 
+\ Allocate a new structinfo, field values will be zero.
+: structinfo-allocate ( -- snf )
+    structinfo-struct-id structinfo-mma \ id mma
+    struct-allocate                     \ snf
+;
+
 \ Return a new structinfo struct instance address, with given data value.
 : structinfo-new ( from-list-xt valid-list?-xt eq-xt from-string-xt deallocate-xt print-xt c-addr u mma1 id0 -- snf )
 
@@ -190,8 +196,7 @@ structinfo-from-list-xt-disp    cell+   constant structinfo-name-disp           
     \ will be detected.
     dup 1 < abort" Invalid structinfo struct id."
 
-    structinfo-struct-id structinfo-mma
-    struct-allocate                     \ fl-xt vl-xt eq-xt fs-xt d-xt p-xt c-addr u mma1 id0 snf
+    structinfo-allocate                 \ fl-xt vl-xt eq-xt fs-xt d-xt p-xt c-addr u mma1 id0 snf
 
     \ Set struct instance id.
     over 1 < abort" Invalid target struct id"

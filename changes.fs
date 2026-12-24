@@ -46,6 +46,10 @@ changes-m01-disp    cell+   constant changes-m10-disp       \ 1->0 mask.
 
 \ Set the m01 field of a changes instance, use only in this file.
 : _changes-set-m01 ( u1 cngs0 -- )
+    \ Check arg.
+    assert( tos is-changes? )
+    assert( tos changes-m01-disp + @ 0= )
+
     changes-m01-disp +  \ Add offset.
     !struct             \ Set the field.
 ;
@@ -61,14 +65,18 @@ changes-m01-disp    cell+   constant changes-m10-disp       \ 1->0 mask.
 
 \ Set the m10 field of a changes instance, use only in this file.
 : _changes-set-m10 ( u1 cngs0 -- )
+    \ Check arg.
+    assert( tos is-changes? )
+    assert( tos changes-m10-disp + @ 0= )
+
     changes-m10-disp +  \ Add offset.
     !struct             \ Set the field.
 ;
 
 \ End accessors.
 
-\ Allocate a changes, setting id and use count only, use only in this file.
-: _changes-allocate ( -- cngs )
+\ Allocate a changes instance, field values will be zero.
+: changes-allocate ( -- cngs )
     \ Allocate space.
     changes-struct-id changes-mma   \ id mma
     struct-allocate                 \ cngs
@@ -80,7 +88,7 @@ changes-m01-disp    cell+   constant changes-m10-disp       \ 1->0 mask.
     assert( tos is-mask? )
     assert( nos is-mask? )
 
-    _changes-allocate       \ m10 m01 addr
+    changes-allocate        \ m10 m01 addr
 
     \ Store fields.
     tuck                    \ m10 addr m01 addr

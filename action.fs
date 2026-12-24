@@ -194,11 +194,21 @@ action-groups-disp              cell+   constant action-function-disp           
     @                           \ Fetch the field.
 ;
 
+\ Return the adjacent regions list from an action instance.
+: action-ext-adj-regions ( act0 -- reg-lst )
+    \ Check arg.
+    assert( tos is-action? )
+
+    action-adj-regions-disp +   \ Add offset.
+    @z                          \ Fetch the field, zero the field.
+;
+
 \ Set the adjacent regions list of an action instance, use only in this file.
 : _action-set-adj-regions ( reg-lst1 act0 -- )
     \ Check args.
     assert( tos is-action? )
     assert( nos is-region-list? )
+    assert( tos action-adj-regions-disp + @ 0= )
 
     action-adj-regions-disp +   \ Add offset.
     !struct                     \ Set the field.
@@ -208,6 +218,7 @@ action-groups-disp              cell+   constant action-function-disp           
 : action-get-nadj-regions ( act0 -- reg-lst )
     \ Check arg.
     assert( tos is-action? )
+    assert( tos action-adj-regions-disp + @ 0<> )
 
     action-nadj-regions-disp +  \ Add offset.
     @                           \ Fetch the field.
@@ -365,7 +376,7 @@ action-groups-disp              cell+   constant action-function-disp           
     assert( nos is-region-list? )
     \ cr ." _action-update-adj-regions: " over .region-list cr
 
-    dup action-get-adj-regions          \ reg-lst1 act0 pos-regs
+    dup action-ext-adj-regions          \ reg-lst1 act0 pos-regs
     -rot                                \ pos-regs reg-lst1 act0
     _action-set-adj-regions             \ pos-regs
     region-list-deallocate
@@ -402,7 +413,8 @@ action-groups-disp              cell+   constant action-function-disp           
     dup list-is-empty?
     if
         cr ." Unneeded possible region update?" cr
-        abort
+        cr #2 pick .action-xt execute cr
+       \  abort
     else
         \ cr ." old: " over .region-list cr
         \ cr ." new: " #3 pick .region-list cr
@@ -456,6 +468,12 @@ action-groups-disp              cell+   constant action-function-disp           
     region-get-num-bits
 ;
 
+\ Allocate a new action, set field values to zero.
+: action-allocate ( -- act )
+    action-struct-id action-mma \ id mma
+    struct-allocate             \ act
+;
+
 \ Return a new action, given a function to run to get a sample,
 \ and the number of bits being used.
 : action-new ( xt2 max-region1 dom-id0 -- addr)
@@ -465,8 +483,7 @@ action-groups-disp              cell+   constant action-function-disp           
     assert( nos region-all-x? )
 
     \ Allocate instance.
-    action-struct-id action-mma         \ xt2 mr1 dom-id0 struct-id mma
-    struct-allocate                     \ xt2 mr1 dom-id0 act
+    action-allocate                     \ xt2 mr1 dom-id0 act
 
     \ Set parent domain intance id.
     tuck _action-set-dom-inst-id        \ xt2 mr1 act
@@ -1682,7 +1699,7 @@ action-groups-disp              cell+   constant action-function-disp           
         ifnot
             dup link-get-data               \ del-lst' act0 adj-regs nadj-lnk prx
             #4 pick                         \ del-lst' act0 adj-regs nadj-lnk prx del-lst
-            region-list-push                \ del-lst' act0 adj-regs nadj-lnk
+            list-push-struct                \ del-lst' act0 adj-regs nadj-lnk
         then
     next-item
                                             \ del-lst' act0 adj-regs
@@ -2192,7 +2209,7 @@ action-groups-disp              cell+   constant action-function-disp           
     drop sample-copy        \ smpl'
 ;
 
-\ Get a sample from an action, for an actionstep/planstep.
+\ Get a sample from an action, for an actstep/planstep.
 \ The passed state s/b the domain current state.
 \ If a square exists foc the state, update it,
 \ else do not create a new square.
@@ -2235,25 +2252,25 @@ action-groups-disp              cell+   constant action-function-disp           
     nip                         \ smpl'
 ;
 
-\ Take an actionstep.
+\ Take an actstep.
 \ Avoid creating a new square, unless the result is not as expected.
 : action-take-step ( actstp1 act0 -- smpl' )
      \ Check args.
     assert( tos is-action? )
-    assert( nos is-actionstep? )
+    assert( nos is-actstep? )
 
-    over actionstep-get-from    \ actstp1 act0 sta-f
+    over actstep-get-from       \ actstp1 act0 sta-f
     over                        \ actstp1 act0 sta-f act0
     action-get-sample-step      \ actstp1 act0 smpl'
 
     \ Check results.
     dup sample-get-result       \ actstp1 act0 smpl' smpl-t
-    #3 pick actionstep-get-to   \ actstp1 act0 smpl' smpl-t actstp-t
+    #3 pick actstep-get-to      \ actstp1 act0 smpl' smpl-t actstp-t
     states-eq?                  \ actstp1 act0 smpl' bool
 
     \ Check possible alt results.
     #3 pick                     \ actstp1 act0 smpl' bool actstp1
-    actionstep-get-alt-to       \ actstp1 act0 smpl' bool alt-t
+    actstep-get-alt-to       \ actstp1 act0 smpl' bool alt-t
     ?dup if
         #2 pick                 \ actstp1 act0 smpl' bool alt-t smpl'
         sample-get-result       \ actstp1 act0 smpl' bool alt-t sta-t
@@ -2296,7 +2313,7 @@ action-groups-disp              cell+   constant action-function-disp           
     sample-copy                                 \ smpl'
 ;
 
-\ Return actionsteps that make part of a wanted change.
+\ Return actsteps that make part of a wanted change.
 \ Changes that are unwanted may be included with the wanted changes,
 \ dup to two-result actions, or multiple-bit changes.
 : action-get-wanted-change-steps ( to-sta2 from-sta1 act0 -- actstp-lst t | f )
@@ -2326,7 +2343,7 @@ action-groups-disp              cell+   constant action-function-disp           
             dup                         \ cngs' f-sta1 ret-lst grp-lnk actstp-lst' actstp-lst'
             #3 pick                     \ cngs' f-sta1 ret-lst grp-lnk actstp-lst' actstp-lst' ret-lst
             list-append-struct          \ cngs' f-sta1 ret-lst grp-lnk acnstp-lst'
-            actionstep-list-deallocate  \ cngs' f-sta1 ret-lst grp-lnk
+            actstep-list-deallocate     \ cngs' f-sta1 ret-lst grp-lnk
         then
     next-item
                                         \ cngs' f-sta1 ret-lst
@@ -3609,3 +3626,13 @@ action-groups-disp              cell+   constant action-function-disp           
     then
 ;
 
+\ Return forward steps from nos state to 3os state.
+: action-get-forward-steps ( to-sta2 from-sta1 act0 -- stp-lst t | f )
+    \ Check args.
+    assert( tos is-action? )
+    assert( nos is-state? )
+    assert( 3os is-state? )
+
+    action-get-groups               \ to-sta2 from-sta1 grp-lst
+    group-list-get-forward-steps    \ stp-lst t | f
+;

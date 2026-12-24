@@ -113,11 +113,16 @@ list-header-disp    cell+   constant list-links-disp
 
 \ End accessors.
 
+\ Allocate a new list, field values will be zero.
+: list-allocate ( -- lst )
+    list-struct-id list-mma \ id mma
+    struct-allocate         \ lst
+;
+
 \ Return an new list struct instance address.
 : list-new ( -- addr )
     \ Allocate instance.
-    list-struct-id list-mma     \ id mma
-    struct-allocate             \ list
+    list-allocate               \ list
 
     \ Init fields.
     0 over _list-set-length     \ list

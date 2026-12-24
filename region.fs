@@ -79,6 +79,7 @@ region-state-0-disp cell+   constant region-state-1-disp  \ Second state.
     \ Check arg.
     assert( tos is-region? )
     assert( nos is-state? )
+    assert( tos region-state-0-disp + @ 0= )
 
     region-state-0-disp +   \ Add offset.
     !struct                 \ Set the field.
@@ -89,12 +90,19 @@ region-state-0-disp cell+   constant region-state-1-disp  \ Second state.
     \ Check arg.
     assert( tos is-region? )
     assert( nos is-state? )
+    assert( tos region-state-1-disp + @ 0= )
 
     region-state-1-disp +   \ Add offset.
     !struct                 \ Set the field.
 ;
 
 \ End accessors.
+
+\ Allocate a new region, field values will be zero.
+: region-allocate ( -- reg )
+    region-struct-id region-mma \ id mma
+    struct-allocate             \ reg
+;
 
 \ Create a region from two states on the stack.
 \ The states may be the same.
@@ -105,8 +113,7 @@ region-state-0-disp cell+   constant region-state-1-disp  \ Second state.
     assert( 2dup states-same-num-bits? )
 
     \ Allocate instance.
-    region-struct-id region-mma \ sta1 sta0 id mma
-    struct-allocate             \ sta1 sta0 reg
+    region-allocate             \ sta1 sta0 reg
 
     \ Prepare to store states.
     -rot                        \ reg sta1 sta0
@@ -498,6 +505,31 @@ region-state-0-disp cell+   constant region-state-1-disp  \ Second state.
 ;
 
 ' region-edge-mask to region-edge-mask-xt
+
+\ Return a regions edge mask,
+\ trits that are 1.
+: region-edge-1-mask ( reg0 -- msk )
+    \ Check arg.
+    assert( tos is-region? )
+
+    dup  region-get-state-0     \ reg0 sta-0
+    swap region-get-state-1     \ sta-0 sta-1
+    state-and-state-to-mask     \ msk
+;
+
+\ Return a regions edge mask,
+\ trits that are 0.
+: region-edge-0-mask ( reg0 -- msk )
+    \ Check arg.
+    assert( tos is-region? )
+
+    dup  region-get-state-0 state-invert-to-mask    \ reg0 ~msk-0'
+    swap region-get-state-1 state-invert-to-mask    \ ~msk-0' ~msk-1'
+    2dup mask-and                                   \ ~msk-0' ~msk-1' msk
+
+    swap mask-deallocate                            \ ~msk-0' msk
+    swap mask-deallocate                            \ msk
+;
 
 : region-xor ( reg1 reg0 -- msk )
     \ Check args.

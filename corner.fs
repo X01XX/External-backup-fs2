@@ -63,6 +63,7 @@ corner-region-disp          cell+   constant corner-adjacent-states-disp    \ Al
     \ Check args.
     assert( tos is-corner? )
     assert( nos is-state? )
+    assert( tos corner-anchor-state-disp + @ 0= )
 
     corner-anchor-state-disp +      \ Add offset.
     !struct                         \ Set the field.
@@ -82,6 +83,7 @@ corner-region-disp          cell+   constant corner-adjacent-states-disp    \ Al
     \ Check args.
     assert( tos is-corner? )
     assert( nos is-state-list? )
+    assert( tos corner-adjacent-states-disp + @ 0= )
 
     corner-adjacent-states-disp +   \ Add offset.
     !struct                         \ Set the field.
@@ -101,6 +103,7 @@ corner-region-disp          cell+   constant corner-adjacent-states-disp    \ Al
     \ Check args.
     assert( tos is-corner? )
     assert( nos is-region? )
+    assert( tos corner-region-disp + @ 0= )
 
     corner-region-disp +       \ Add offset.
     !struct                             \ Set the field.
@@ -133,6 +136,12 @@ corner-region-disp          cell+   constant corner-adjacent-states-disp    \ Al
 
     corner-get-anchor-state        \ sta
     state-get-num-bits
+;
+
+\ Allocate a new corner, field values will be zero.
+: corner-allocate ( -- crn )
+    corner-struct-id corner-mma \ id mma
+    struct-allocate             \ crn
 ;
 
 \ Create a corner, given a regios and an anchor state.
@@ -170,8 +179,7 @@ corner-region-disp          cell+   constant corner-adjacent-states-disp    \ Al
     mask-list-deallocate                \ sta1 reg0 sta-lst
 
     \ Allocate instance.
-    corner-struct-id corner-mma         \ sta1 reg0 sta-lst id mma
-    struct-allocate                     \ sta1 reg0 sta-lst crn
+    corner-allocate                     \ sta1 reg0 sta-lst crn
 
     \ Store adjacent states list.
     tuck _corner-set-adjacent-states

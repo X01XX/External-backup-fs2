@@ -68,6 +68,7 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     \ Check arg.
     assert( tos is-session? )
     assert( nos is-list? )
+    assert( tos session-domains-disp + @ 0= )
 
     session-domains-disp +  \ Add offset.
     !struct                 \ Set the field.
@@ -98,6 +99,7 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     \ Check arg.
     assert( tos is-session? )
     assert( nos is-regioncorr? )
+    assert( tos session-max-regions-disp + @ 0= )
 
     session-max-regions-disp +  \ Add offset.
     !struct                     \ Set the field.
@@ -115,6 +117,7 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     \ Check arg.
     assert( tos is-session? )
     assert( nos is-regioncorr-list? )
+    assert( tos session-valued-regioncorrs-disp + @ 0= )
 
     session-valued-regioncorrs-disp +   \ Add offset.
     !struct                             \ Set the field.
@@ -132,6 +135,7 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     \ Check arg.
     assert( tos is-session? )
     assert( nos is-path-list? )
+    assert( tos session-paths-disp + @ 0= )
 
     session-paths-disp +    \ Add offset.
     !struct                 \ Set the field.
@@ -157,7 +161,7 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     foreach                         \ sess0 reg-lst d-link domx
         domain-get-max-region       \ sess0 reg-lst d-link max-reg
         #2 pick                     \ sess0 reg-lst d-link max-reg reg-lst
-        region-list-push-end        \ sess0 reg-lst d-link
+        list-push-end-struct        \ sess0 reg-lst d-link
     next-item
                                     \ sess0 reg-lst
 
@@ -343,13 +347,18 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     list-push-end-struct
 ;
 
+\ Allocate a new session, field values will be zero.
+: session-allocate ( -- sess )
+    session-struct-id session-mma   \ id mma
+    struct-allocate                 \ sess
+;
+
 \ Create a session instance, given a valued-regioncorr avoid list, and a domain-list.
 : session-new ( regc-lst1 dom-lst0 -- sess ) \ new session pushed onto session stack.
     \ cr ." session-new: start " .s cr
 
     \ Allocate instance.
-    session-struct-id session-mma
-    struct-allocate                         \ vregc-lst1 dom-lst0 ses
+    session-allocate                        \ vregc-lst1 dom-lst0 ses
 
     \ Set given fields.
     tuck _session-set-domains               \ vregc-lst1 ses
@@ -590,6 +599,15 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     cr ." drop through?" cr abort
 ;
 
+: session-pick-two-result-alt-noop-forward-steps ( g-stac3 f-stac2 actned-lst1 sess0 -- actsed-lst t | f )
+    \ Check args.
+    assert( tos is-session? )
+    assert( nos is-actstep-list? )
+    assert( 3os is-statecorr? )
+    assert( 4os is-statecorr? )
+
+;
+
 \ Plan a step in a path from a statecorr to another statecorr,
 \ use recursion to get more steps.
 \ The excursion-limit allows non-incremental steps, if needed, a given number of times.
@@ -641,7 +659,7 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
             if
                 dup                                     \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk actstp-lst' actstp-lst'
                 #5 pick list-append-struct              \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk actstp-lst'
-                actionstep-list-deallocate              \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk
+                actstep-list-deallocate                 \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk d-lnk
             then
         then
 
@@ -652,37 +670,57 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
                                                         \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' g-lnk f-lnk
     2drop                                               \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst'
 
-    \ cr s" options: " #2 pick .actionstep-list-prefix cr
+    \ cr s" options: " #2 pick .actstep-list-prefix cr
 
-    \ Filter out options that enter regioncorrs to avoid.
+    dup list-is-empty?
+    if
+        list-deallocate
+        2drop 2drop drop
+        false
+        exit
+    then
+
+    \ Filter options.
+\    #5 pick #5 pick #2 pick #4 pick                     \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' gstac2 fstac1 opt-lst' sess0
+\    session-pick-single-result-forward-steps            \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst', opt-lst2' t | f
+\    ifnot
+\        #5 pick #5 pick #2 pick #4 pick                 \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' gstac2 fstac1 opt-lst' sess0
+\        session-pick-two-result-alt-noop-forward-steps  \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst', opt-lst2' t | f
+\        ifnot
+\            cr ." session-make-plan-next-step: problem to solve: todo" cr
+\            actstep-deallocate
+\            2drop 2drop drop
+\            false
+\            exit
+\        then
+\    then
+\
+\    swap actstep-list-deallocate                        \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst2'
+
+\ -------------------------------------------------------
 
     \ Init new opt list.
     list-new                                            \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2'
 
     over                                                \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lst'
     foreach                                             \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx
-        \ Check actionstep alt-to result.
-        dup actionstep-get-alt-to ?dup
+        \ Check actstep alt-to result.
+        dup actstep-get-alt-to ?dup
         if
             \ Check for no change in alternate result.
-            over actionstep-get-from                    \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx a-sta f-sta
+            over actstep-get-from                       \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx a-sta f-sta
             cr ." alt: " over .state space ." from: " dup .state cr
             states-eq?                                  \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx bool
             ifnot
-                cr ." session-make-plan-next-step: todo check actionstep alt-to" cr abort
+                cr ." session-make-plan-next-step: todo check actstep alt-to" cr abort
             then
         then
 
-        \ Calc actionstep-to result.
-        dup actionstep-get-to                           \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx act-to
-        over actionstep-get-dom-inst-id                 \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx act-to dom-id
+        \ Calc actstep-to result.
+        dup actstep-get-to                              \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx act-to
+        over actstep-get-dom-inst-id                    \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx act-to dom-id
         #9 pick                                         \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx act-to dom-id fstac1
         statecorr-insert-state                          \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx stac-nxt'
-
-        \ Check if step result is in the avoid list.
-\        dup                                             \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx stac-nxt' stac-nxt'
-\        #8 pick                                         \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx stac-nxt' stac-nxt' avd-lst
-\        regioncorr-list-stac-in?                        \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx stac-nxt' bool
 
         \ Check if step is between to and from.
         #9 pick #9 pick #2 pick                         \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' opt-lnk actstpx stac-nxt' gstac2 fstac1 stac-nxt'
@@ -709,14 +747,14 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
         random                                          \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' inx
         over list-remove-item-struct                    \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' opt-lst2' plnstp
         swap planstep-list-deallocate                   \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst' plnstp
-        swap actionstep-list-deallocate                 \ gstac2 fstac1 avd-lst ex-lm sess0 plnstp
+        swap actstep-list-deallocate                    \ gstac2 fstac1 avd-lst ex-lm sess0 plnstp
         2nip 2nip nip                                   \ plnstp
         true
         exit
     then
 
-    planstep-list-deallocate                              \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst'
-    actionstep-list-deallocate                            \ gstac2 fstac1 avd-lst ex-lm sess0
+    planstep-list-deallocate                            \ gstac2 fstac1 avd-lst ex-lm sess0 opt-lst'
+    actstep-list-deallocate                             \ gstac2 fstac1 avd-lst ex-lm sess0
     2drop 2drop drop
     false
 ;
@@ -986,13 +1024,13 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     assert( nos is-planstep? )
 
     \ Look up domain instance.
-    over planstep-get-actionstep    \ plnstp1 sess0 actstp1
-    dup actionstep-get-dom-inst-id  \ plnstp1 sess0 actstp1 dom-id
+    over planstep-get-actstep       \ plnstp1 sess0 actstp1
+    dup actstep-get-dom-inst-id     \ plnstp1 sess0 actstp1 dom-id
     #2 pick                         \ plnstp1 sess0 actstp1 dom-id sess0
     session-find-domain             \ plnstp1 sess0 actstp1, dom t | f
     invert abort" domain not found? "
 
-    domain-take-actionstep          \ plnstp1 sess0
+    domain-take-actstep             \ plnstp1 sess0
 
     \ Check results.
     dup session-get-current-states  \ plnstp1 sess0 ses-cur'
@@ -1007,8 +1045,8 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     then
 
     \ Check for alternate result.
-    over planstep-get-actionstep    \ plnstp1 sess0 actstp1
-    dup actionstep-get-alt-to       \ plnstp1 sess0 actstp1 alt-to
+    over planstep-get-actstep       \ plnstp1 sess0 actstp1
+    dup actstep-get-alt-to          \ plnstp1 sess0 actstp1 alt-to
     0= if
         2drop drop
         false
@@ -1016,19 +1054,19 @@ session-paths-disp              cell+   constant session-sesneed-list-disp      
     then
 
     \ Alt result logic.
-    dup actionstep-get-alt-to       \ plnstp1 sess0 actstp1 alt-to
-    over actionstep-get-from        \ plnstp1 sess0 actstp1 alt-to from
+    dup actstep-get-alt-to          \ plnstp1 sess0 actstp1 alt-to
+    over actstep-get-from           \ plnstp1 sess0 actstp1 alt-to from
     states-eq?                      \ plnstp1 sess0 actstp1 bool
     if
         cr ." retry step" cr
 
         \ State did not change, rerun step.
-        dup actionstep-get-dom-inst-id  \ plnstp1 sess0 actstp1 dom-id
+        dup actstep-get-dom-inst-id     \ plnstp1 sess0 actstp1 dom-id
         #2 pick                         \ plnstp1 sess0 actstp1 dom-id sess0
         session-find-domain             \ plnstp1 sess0 actstp1, dom t | f
         invert abort" domain not found? "
 
-        domain-take-actionstep          \ plnstp1 sess0
+        domain-take-actstep             \ plnstp1 sess0
 
         \ Check results.
         dup session-get-current-states  \ plnstp1 sess0 ses-cur'

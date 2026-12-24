@@ -78,6 +78,12 @@ mask-header-disp cell+  constant mask-number-disp
     1+
 ;
 
+\ Allocate a new mask, field values will be zero.
+: mask-allocate ( -- mskc )
+    mask-struct-id mask-mma \ id mma
+    struct-allocate         \ mskc
+;
+
 \ Return a new mask struct instance address, with given data list and number bits.
 : mask-new ( num1 nb0 -- msk )
     \ Check args.
@@ -92,12 +98,11 @@ mask-header-disp cell+  constant mask-number-disp
     u> abort" Number too large for number bits given"
 
     \ Allocate a mask instance.
-    mask-struct-id mask-mma \ num1 nb0 id mma
-    struct-allocate         \ num1 nb0 msk
+    mask-allocate           \ num1 nb0 msk
 
     \ Set number bits.
     tuck                    \ num1 msk nb0 msk
-    _mask-set-num-bits   \ num1 msk
+    _mask-set-num-bits      \ num1 msk
 
     \ Store number given.
     tuck                    \ msk num1 msk

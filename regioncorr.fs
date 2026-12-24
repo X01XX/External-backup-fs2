@@ -58,6 +58,7 @@ regioncorr-header-disp    cell+     constant regioncorr-list-disp   \ Region lis
     \ Check args.
     assert( tos is-regioncorr? )
     assert( nos is-region-list? )
+    assert( tos regioncorr-list-disp + @ 0= )
     \ assert( nos list-is-empty? invert )
 
     \ Store list
@@ -105,14 +106,19 @@ regioncorr-header-disp    cell+     constant regioncorr-list-disp   \ Region lis
 
 \ End accessors.
 
+\ Allocate a new regioncorr, field values will be zero.
+: regioncorr-allocate ( -- regc )
+    regioncorr-struct-id regioncorr-mma \ id mma
+    struct-allocate                     \ regc
+;
+
 \ Create a regioncorr from a region-list.
 : regioncorr-new ( reg-lst0 -- regc )
     \ Check arg.
     assert( tos is-region-list? )
 
     \ Allocate instance.
-    regioncorr-struct-id regioncorr-mma
-    struct-allocate                     \ reg-lst0 regc
+    regioncorr-allocate                 \ reg-lst0 regc
 
     \ Store list.
     tuck                                \ regc reg-lst0 regc
@@ -675,7 +681,7 @@ regioncorr-header-disp    cell+     constant regioncorr-list-disp   \ Region lis
         invert abort" intersection failed?"
 
         #3 pick                             \ pos neg reg-lst  reg-lnk1  reg-lnk0 reg-int reg-lst
-        region-list-push-end                \ pos neg reg-lst  reg-lnk1  reg-lnk0
+        list-push-end-struct                \ pos neg reg-lst  reg-lnk1  reg-lnk0
 
         \ Prep for next cycle.              \ pos neg reg-lst  reg-lnk1  reg-lnk0
         swap link-get-next                  \ pos neg reg-lst  reg-lnk0  reg-lnk1

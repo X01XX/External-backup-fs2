@@ -40,6 +40,8 @@
     then
 ;
 
+' rule-list-deallocate to rule-list-deallocate-xt
+
 \ Print a rule-list
 : .rule-list ( list0 -- )
     \ Check arg.
@@ -328,3 +330,74 @@
         true abort" unexpected sum"
     endcase
 ;
+
+\ Remove the first subset rule from a rule-list, and deallocate.
+\ xt signature is ( item list-data -- flag )
+\ Return true if a rule was removed.
+: rule-list-remove-subset ( rul1 rul-lst0 -- bool )
+    \ Check args.
+    assert( tos is-rule-list? )
+    assert( nos is-rule? )
+
+    [ ' rule-subset? ] literal          \ rul1 rul-lst0  xt
+    -rot                                \ xt rul1 rul-lst0
+
+    list-remove                         \ rul2 t | f
+    if
+        rule-deallocate
+        true
+    else
+        false
+    then
+;
+
+\ Push a rule onto a list, if there are no supersets in the list.
+\ If there are no supersets in the list, delete any subsets and push the rule.
+\ Return true if the rule is added to the list.
+: rule-list-push-nosubs ( rul1 rul-lst0 -- flag )
+    \ Check args.
+    assert( tos is-rule-list? )
+    assert( nos is-rule? )
+
+    \ Return if any rule in the list is a superset of rul1.
+    2dup                                    \ rul1 rul-lst0 rul1 rul-lst0
+    [ ' rule-superset? ] literal            \ rul1 rul-lst0 rul1 rul-lst0 xt
+    -rot                                    \ rul1 rul-lst0 xt rul1 rul-lst0
+    list-member?                            \ rul1 rul-lst0 flag
+    if
+        2drop
+        false
+        exit
+    then
+                                            \ rul1 rul-lst0
+
+    \ Remove all subsets.
+    begin
+        2dup                                \ rul1 rul-lst0 rul1 rul-lst0
+        rule-list-remove-subset             \ rul1 rul-lst0 | flag
+    while
+    repeat
+
+    \ Add rule to list.                     \ rul1 rul-lst0
+    list-push-struct
+    true
+;
+
+\ Append nos rules to tos list, no subsets.
+: rule-list-append-nosubs ( rul-lst1 rul-lst0 -- )
+    \ Check args.
+    assert( tos is-rule-list? )
+    assert( nos is-rule-list? )
+
+    swap                        \  rul-lst0 rul-lst1
+
+    foreach                     \  rul-lst0 rul-lnk1 rulx
+        #2 pick                 \  rul-lst0 rul-lnk1 rulx  rul-lst0
+        rule-list-push-nosubs   \  rul-lst0 rul-lnk1 bool
+        drop
+    next-item
+                                \  rul-lst0
+    drop
+;
+
+' rule-list-append-nosubs to rule-list-append-nosubs-xt

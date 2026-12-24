@@ -63,6 +63,7 @@ sample-initial-disp cell+   constant sample-result-disp     \ Result state.
     \ Check args.
     assert( tos is-sample? )
     assert( nos is-state? )
+    assert( tos sample-initial-disp + @ 0= )
 
     sample-initial-disp +   \ Add offset.
     !struct                 \ Set initial field.
@@ -73,12 +74,19 @@ sample-initial-disp cell+   constant sample-result-disp     \ Result state.
     \ Check args.
     assert( tos is-sample? )
     assert( nos is-state? )
+    assert( tos sample-result-disp + @ 0= )
 
     sample-result-disp +    \ Add offset.
     !struct                 \ Set result field.
 ;
 
 \ End accessors.
+
+\ Allocate a new sample, field values will be zero.
+: sample-allocate ( -- smpl )
+    sample-struct-id sample-mma \ id mma
+    struct-allocate             \ smpl
+;
 
 \ Create a sample from two numbers on the stack.
 \ The numbers may be the same.
@@ -89,8 +97,7 @@ sample-initial-disp cell+   constant sample-result-disp     \ Result state.
     assert( 2dup states-same-num-bits? )
 
     \ Allocate instance.
-    sample-struct-id sample-mma
-    struct-allocate             \ u1 u2 smpl
+    sample-allocate             \ u1 u2 smpl
 
     \ Store states
     tuck _sample-set-initial   \ u1  smpl

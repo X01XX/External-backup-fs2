@@ -50,6 +50,7 @@ plan-header-disp  cell+ constant plan-list-disp     \ A list of plansteps that a
     \ Check arg.
     assert( tos is-plan? )
     assert( nos is-planstep-list? )
+    assert( tos plan-list-disp + @ 0= )
 
     plan-list-disp +    \ Add offset.
     !struct             \ Set the field.
@@ -93,14 +94,19 @@ plan-header-disp  cell+ constant plan-list-disp     \ A list of plansteps that a
 
 \ End accessors.
 
+\ Allocate a new plan, field values will be zero.
+: plan-allocate ( -- pln )
+    plan-struct-id plan-mma \ id mma
+    struct-allocate         \ pln
+;
+
 \ Create a plan from a planstep list.
 : plan-new ( plnstp-lst0 -- pln )
     \ Check args.
     assert( tos is-planstep-list? )
 
     \ Allocate instance.
-    plan-struct-id plan-mma     \ plnstp-lst0 id mma
-    struct-allocate             \ plnstp-lst0 pln
+    plan-allocate               \ plnstp-lst0 pln
 
     \ Store fields.
     0 over plan-set-value       \ plnstp-lst0 pln

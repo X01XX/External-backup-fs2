@@ -18,7 +18,7 @@
         #4 pick                     \ x0-msk reg0 ret-lst | x1-msk-rem' x1-lsb' x1-lsb' reg0
         region-x-to-0               \ x0-msk reg0 ret-lst | x1-msk-rem' x1-lsb' reg0'
         swap mask-deallocate        \ x0-msk reg0 ret-lst | x1-msk-rem' reg0'
-        #2 pick region-list-push    \ x0-msk reg0 ret-lst | x1-msk-rem'
+        #2 pick list-push-struct    \ x0-msk reg0 ret-lst | x1-msk-rem'
     repeat
     mask-deallocate                 \ x0-msk reg0 ret-lst
 
@@ -33,7 +33,7 @@
         #4 pick                     \ reg0 ret-lst | x0-rem' x0-lsb' x0-lsb' reg0
         region-x-to-1               \ reg0 ret-lst | x0-rem' x0-lsb' reg0'
         swap mask-deallocate        \ reg0 ret-lst | x0-rem' reg0'
-        #2 pick region-list-push    \ reg0 ret-lst | x0-rem'
+        #2 pick list-push-struct    \ reg0 ret-lst | x0-rem'
     repeat
     mask-deallocate                 \ reg0 ret-lst
 
@@ -51,7 +51,7 @@
     2dup regions-intersect?         \ reg1 reg0 flag
     ifnot
         list-new tuck               \ reg1 ret-lst reg0 ret-lst
-        region-list-push-xt execute \ reg1 ret-lst
+        list-push-struct            \ reg1 ret-lst
         nip                         \ ret-lst
         exit
     then
@@ -105,7 +105,7 @@
     ifnot
         nip                         \ reg0
         list-new tuck               \ ret-lst reg0 ret-lst
-        region-list-push            \ ret-lst
+        list-push-struct            \ ret-lst
         exit
     then
 

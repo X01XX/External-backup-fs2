@@ -323,3 +323,9 @@
     #80                         \ p-addr p-addr #80
     accept                      \ p-addr n
 ;
+
+\ Fetch a cell, then zero it.
+: @z ( addr -- cell )
+    dup @   \ addr cell
+    0 rot !
+;

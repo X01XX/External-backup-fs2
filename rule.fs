@@ -3,14 +3,13 @@
 \ Represent how a rule changes bits.
 
 #23131 constant rule-struct-id
-    #5 constant rule-struct-number-cells
+    #4 constant rule-struct-number-cells
 
 \ Struct fields.
-0                       constant rule-header-disp   \ 16-bits, [0] struct id, [1] use count.
-rule-header-disp cell+  constant rule-m00-disp      \ 0->0 mask mask.
-rule-m00-disp    cell+  constant rule-m01-disp      \ 0->1 mask mask.
-rule-m01-disp    cell+  constant rule-m11-disp      \ 1->1 mask mask.
-rule-m11-disp    cell+  constant rule-m10-disp      \ 1->0 mask mask.
+0                           constant rule-header-disp   \ 16-bits, [0] struct id, [1] use count.
+rule-header-disp    cell+   constant rule-m00-disp      \ 0->0 mask mask.
+rule-m00-disp       cell+   constant rule-m11-disp      \ 1->0 mask mask.
+rule-m11-disp       cell+   constant rule-changes-disp  \ A changes instance, containing 0->1 and 1->0 masks.
 
 0 value rule-mma    \ Storage for rule mma instance.
 
@@ -48,29 +47,13 @@ rule-m11-disp    cell+  constant rule-m10-disp      \ 1->0 mask mask.
     @               \ Fetch the field.
 ;
 
-: _rule-set-m00 ( sta1 rul0 -- )  \ Set the m00 field of a rule instance, use only in this file.
+: _rule-set-m00 ( msk1 rul0 -- )  \ Set the m00 field of a rule instance, use only in this file.
     \ Check args.
     assert( tos is-rule? )
     assert( nos is-mask? )
+    assert( tos rule-m00-disp + @ 0= )
 
     rule-m00-disp + \ Add offset.
-    !struct         \ Set the field.
-;
-
-: rule-get-m01 ( rul0 -- msk ) \ Return the m01 field of a rule instance.
-    \ Check arg.
-    assert( tos is-rule? )
-
-    rule-m01-disp + \ Add offset.
-    @               \ Fetch the field.
-;
-
-: _rule-set-m01 ( sta1 rul0 -- )  \ Set the m01 field of a rule instance, use only in this file.
-    \ Check args.
-    assert( tos is-rule? )
-    assert( nos is-mask? )
-
-    rule-m01-disp + \ Add offset.
     !struct         \ Set the field.
 ;
 
@@ -82,33 +65,79 @@ rule-m11-disp    cell+  constant rule-m10-disp      \ 1->0 mask mask.
     @               \ Fetch the field.
 ;
 
-: _rule-set-m11 ( sta1 rul0 -- )  \ Set the m11 field of a rule instance, use only in this file.
+: _rule-set-m11 ( msk1 rul0 -- )  \ Set the m11 field of a rule instance, use only in this file.
+    \ Check args.
+    assert( tos is-rule? )
+    assert( nos is-mask? )
+    assert( tos rule-m11-disp + @ 0= )
+
+    rule-m11-disp + \ Add offset.
+    !struct         \ Set the field.
+;
+
+: rule-get-changes ( rul0 -- cngs ) \ Return the changes field of a rule instance.
+    \ Check arg.
+    assert( tos is-rule? )
+
+    rule-changes-disp + \ Add offset.
+    @                   \ Fetch the field.
+;
+
+: _rule-set-changes ( cngs1 rul0 -- )  \ Set the changes field of a rule instance, use only in this file.
+    \ Check args.
+    assert( tos is-rule? )
+    assert( nos is-changes? )
+    assert( tos rule-changes-disp + @ 0= )
+
+    rule-changes-disp + \ Add offset.
+    !struct             \ Set the field.
+;
+
+: rule-get-m01 ( rul0 -- msk ) \ Return the m01 field of a rule instance.
+    \ Check arg.
+    assert( tos is-rule? )
+
+    rule-get-changes    \ cngs
+    changes-get-m01     \ msk
+;
+
+: _rule-set-m01 ( msk1 rul0 -- )  \ Set the m01 field of a rule instance, use only in this file.
     \ Check args.
     assert( tos is-rule? )
     assert( nos is-mask? )
 
-    rule-m11-disp + \ Add offset.
-    !struct         \ Set the field.
+    rule-get-changes    \ cngs
+    _changes-set-m01
 ;
 
 : rule-get-m10 ( rul0 -- msk ) \ Return the m10 field of a rule instance.
     \ Check arg.
     assert( tos is-rule? )
 
-    rule-m10-disp + \ Add offset.
-    @               \ Fetch the field.
+    rule-get-changes    \ cngs
+    changes-get-m10     \ msk
 ;
 
-: _rule-set-m10 ( sta1 rul0 -- )  \ Set the m10 field of a rule instance, use only in this file.
+: _rule-set-m10 ( msk1 rul0 -- )  \ Set the m10 field of a rule instance, use only in this file.
     \ Check args.
     assert( tos is-rule? )
     assert( nos is-mask? )
 
-    rule-m10-disp + \ Add offset.
-    !struct         \ Set the field.
+    rule-get-changes    \ cngs
+    _changes-set-m10
 ;
 
 \ End accessors.
+
+\ Allocate a new rule, field values will be zero.
+: rule-allocate ( -- rul )
+    rule-struct-id rule-mma \ id mma
+    struct-allocate         \ rul
+
+    \ Add empty changes instance.
+    changes-allocate        \ rul cngs
+    over _rule-set-changes  \ rul
+;
 
 : rule-new ( sta-result sta-initial -- rul )    \ Create a rule from two masks on the stack.
     \ Check args.
@@ -116,8 +145,8 @@ rule-m11-disp    cell+  constant rule-m10-disp      \ 1->0 mask mask.
     assert( nos is-state? )
     assert( 2dup states-same-num-bits? )
 
-    rule-struct-id rule-mma \ s-r s-i id mma
-    struct-allocate         \ s-r s-i rul
+    \ Init rule.
+    rule-allocate           \ s-r s-i rul
 
     \ Store fields.
     over                    \ s-r s-i rul s-i
@@ -255,9 +284,8 @@ rule-m11-disp    cell+  constant rule-m10-disp      \ 1->0 mask mask.
     if
         \ Deallocate masks.
         dup rule-get-m00 mask-deallocate
-        dup rule-get-m01 mask-deallocate
         dup rule-get-m11 mask-deallocate
-        dup rule-get-m10 mask-deallocate
+        dup rule-get-changes changes-deallocate
 
         \ Deallocate instance.
         rule-mma mma-deallocate
@@ -473,14 +501,13 @@ rule-m11-disp    cell+  constant rule-m10-disp      \ 1->0 mask mask.
     drop                        \ m00 m01 m11 m10
 
     \ Allocate a new rule.
-    rule-struct-id rule-mma
-    struct-allocate             \ m00 m01 m11 m10 rul
+    rule-allocate               \ m00 m01 m11 m10 rul
 
     \ Load masks.
-    tuck _rule-set-m10             \ m00 m01 m11 rul
-    tuck _rule-set-m11             \ m00 m01 rul
-    tuck _rule-set-m01             \ m00 rul
-    tuck _rule-set-m00             \ rul
+    tuck _rule-set-m10          \ m00 m01 m11 rul
+    tuck _rule-set-m11          \ m00 m01 rul
+    tuck _rule-set-m01          \ m00 rul
+    tuck _rule-set-m00          \ rul
 
     true
 ;
@@ -611,8 +638,7 @@ rule-m11-disp    cell+  constant rule-m10-disp      \ 1->0 mask mask.
     2drop                   \ m00' m01' m11' m10'
 
     \ Init rule.
-    rule-struct-id rule-mma \ m00' m01' m11' m10' id mma
-    struct-allocate         \ m00' m01' m11' m10' rul
+    rule-allocate           \ m00' m01' m11' m10' rul
 
     \ Load rule.
     tuck _rule-set-m10      \ m00' m01' m11' rul
@@ -661,8 +687,7 @@ rule-m11-disp    cell+  constant rule-m10-disp      \ 1->0 mask mask.
     2drop                   \ m00' m01' m11' m10'
 
     \ Init rule.
-    rule-struct-id rule-mma \ m00' m01' m11' m10' id mma
-    struct-allocate         \ m00' m01' m11' m10' rul
+    rule-allocate           \ m00' m01' m11' m10' rul
 
     \ Load rule.
     tuck _rule-set-m10      \ m00' m01' m11' rul
@@ -848,6 +873,10 @@ rule-m11-disp    cell+  constant rule-m10-disp      \ 1->0 mask mask.
     \ cr ." rule-superset?: exit 4: " dup .bool cr
 ;
 
+: rule-subset? ( rul1 rul0 -- bool )
+    swap rule-superset?
+;
+
 \ Return true if a rule contains at least one change.
 : rule-includes-at-least-one-change? ( cngs1 rul0 -- bool )
     \ Check args.
@@ -876,4 +905,417 @@ rule-m11-disp    cell+  constant rule-m10-disp      \ 1->0 mask mask.
     swap mask-deallocate            \ bool
     invert
     \ space dup .bool cr
+;
+
+\ Return the initial region of a rule.
+: rule-calc-initial-region ( rul0 -- reg0 )
+    \ Check arg.
+    assert( tos is-rule? )
+
+    \ Calc most ones.
+    dup rule-get-m11        \ rul0 m11
+    over rule-get-m10       \ rul0 m11 m10
+    mask-or                 \ rul0 most-ones'
+    dup mask-to-state       \ rul0 most-ones-msk' most-ones-sta'
+    swap mask-deallocate    \ rul0 most-ones-sta'
+    swap                    \ most-ones-sta' rul0
+
+    \ Calc most zeros.
+    dup rule-get-m00        \ most-ones-sta' rul0 m00
+    swap rule-get-m01       \ most-ones-sta' m00 m01
+    mask-or                 \ most-ones-sta' zeros'
+    dup mask-invert         \ most-ones-sta' zeros' most-zeros-msk'
+    swap mask-deallocate    \ most-ones-sta' most-zeros-msk'
+    dup mask-to-state       \ most-ones-sta' most-zeros-msk' most-zeros-sta'
+    swap mask-deallocate    \ most-ones-sta' most-zeros-sta'
+
+    region-new
+;
+
+\ Return the result region of a rule.
+: rule-calc-result-region ( rul0 -- reg0 )
+    \ Check arg.
+    assert( tos is-rule? )
+
+    \ Calc most ones.
+    dup rule-get-m11        \ rul0 m11
+    over rule-get-m01       \ rul0 m11 m10
+    mask-or                 \ rul0 most-ones'
+    dup mask-to-state       \ rul0 most-ones-msk' most-ones-sta'
+    swap mask-deallocate    \ rul0 most-ones-sta'
+    swap                    \ most-ones-sta' rul0
+
+    \ Calc most zeros.
+    dup rule-get-m00        \ most-ones-sta' rul0 m00
+    swap rule-get-m10       \ most-ones-sta' m00 m01
+    mask-or                 \ most-ones-sta' zeros'
+    dup mask-invert         \ most-ones-sta' zeros' most-zeros-msk'
+    swap mask-deallocate    \ most-ones-sta' most-zeros-msk'
+    dup mask-to-state       \ most-ones-sta' most-zeros-msk' most-zeros-sta'
+    swap mask-deallocate    \ most-ones-sta' most-zeros-sta'
+
+    region-new
+;
+
+\ Return a rule, with its initial region restricted to a given region.
+: rule-restrict-initial-region ( reg1 rul0 -- rul t | f )
+    \ Check args.
+    assert( tos is-rule? )
+    assert( nos is-region? )
+    over region-get-num-bits    \ reg1 rul0 rnb
+    over rule-get-num-bits      \ reg1 rul0 rnb unb
+    <> abort" num bits mismatch?"
+    \ cr ." rule-restrict-initial-region: " over .region space dup .rule cr
+
+    2dup rule-calc-initial-region       \ reg1 rul0 reg1 i-reg'
+    tuck regions-intersect?             \ reg1 rul0 i-reg' bool
+    swap region-deallocate              \ reg1 rul0 bool
+    ifnot
+        2drop
+        false
+        exit
+    then
+
+    \ Get the inverse of the region edge bits that are 1.
+    swap dup region-edge-1-mask         \ rul0 reg1 e1-msk'
+    dup mask-invert                     \ rul0 reg1 e1-msk' ~e1-msk'
+    swap mask-deallocate                \ rul0 reg1 ~e1-msk'
+
+    \ Get the inverse of the region edge bits that are 0.
+    swap region-edge-0-mask             \ rul0 ~e1-msk' e0-msk'
+    dup mask-invert                     \ rul0 ~e1-msk' e0-msk' ~e0-msk'
+    swap mask-deallocate                \ rul0 ~e1-msk' ~e0-msk
+
+    \ Calc new rule m00 and m01 masks, by masking out edge positions that s/b 1.
+    rot                                 \ ~e1-msk' ~e0-msk rul0
+    dup rule-get-m00                    \ ~e1-msk' ~e0-msk rul0 m00
+    #3 pick                             \ ~e1-msk' ~e0-msk rul0 m00 ~e1-msk'
+    mask-and swap                       \ ~e1-msk' ~e0-msk m00' rul0
+
+    dup rule-get-m01                    \ ~e1-msk' ~e0-msk m00' rul0 m01
+    #4 pick                             \ ~e1-msk' ~e0-msk m00' rul0 m01 ~e1-msk'
+    mask-and swap                       \ ~e1-msk' ~e0-msk m00' m01' rul0
+
+    \ Calc new rule m11 and m10 masks, by masking out edge positions that s/b 0.
+    dup rule-get-m11                    \ ~e1-msk' ~e0-msk m00' m01' rul0 m11
+    #4 pick                             \ ~e1-msk' ~e0-msk m00' m01' rul0 m11 ~e0-msk
+    mask-and swap                       \ ~e1-msk' ~e0-msk m00' m01' m11' rul0
+
+    rule-get-m10                        \ ~e1-msk' ~e0-msk m00' m01' m11' m10
+    #4 pick                             \ ~e1-msk' ~e0-msk m00' m01' m11' m10 ~e0-msk
+    mask-and                            \ ~e1-msk' ~e0-msk m00' m01' m11' m10'
+
+    \ Allocate new rule.
+    rule-allocate                       \ ~e1-msk' ~e0-msk m00' m01' m11' m10' rul
+
+    \ Set rule masks.
+    tuck _rule-set-m10                  \ ~e1-msk' ~e0-msk m00' m01' m11' rul
+    tuck _rule-set-m11                  \ ~e1-msk' ~e0-msk m00' m01' rul
+    tuck _rule-set-m01                  \ ~e1-msk' ~e0-msk m00' rul
+    tuck _rule-set-m00                  \ ~e1-msk' ~e0-msk rul
+
+    \ Clean up, return.
+    swap mask-deallocate                \ ~e1-msk' rul'
+    swap mask-deallocate                \ rul'
+
+    true
+;
+
+\ Return a rule, with its result region restricted to a given region.
+: rule-restrict-result-region ( reg1 rul0 -- rul t | f )
+    \ Check args.
+    assert( tos is-rule? )
+    assert( nos is-region? )
+    over region-get-num-bits    \ reg1 rul0 rnb
+    over rule-get-num-bits      \ reg1 rul0 rnb unb
+    <> abort" num bits mismatch?"
+
+    2dup rule-calc-result-region        \ reg1 rul0 reg1 i-reg'
+    tuck regions-intersect?             \ reg1 rul0 i-reg' bool
+    swap region-deallocate              \ reg1 reg0 bool
+    ifnot
+        2drop
+        false
+        exit
+    then
+
+    \ Get the inverse of the region edge bits that are 1.
+    swap dup region-edge-1-mask         \ rul0 reg1 e1-msk'
+    dup mask-invert                     \ rul0 reg1 e1-msk' ~e1-msk'
+    swap mask-deallocate                \ rul0 reg1 ~e1-msk'
+
+    \ Get the inverse of the region edge bits that are 0.
+    swap region-edge-0-mask             \ rul0 ~e1-msk' e0-msk'
+    dup mask-invert                     \ rul0 ~e1-msk' e0-msk' ~e0-msk'
+    swap mask-deallocate                \ rul0 ~e1-msk' ~e0-msk
+
+    \ Calc new rule m00 and m10 masks, by masking out edge positions that s/b 1.
+    rot                                 \ ~e1-msk' ~e0-msk rul0
+    dup rule-get-m00                    \ ~e1-msk' ~e0-msk rul0 m00
+    #3 pick                             \ ~e1-msk' ~e0-msk rul0 m00 ~e1-msk'
+    mask-and swap                       \ ~e1-msk' ~e0-msk m00' rul0
+
+    dup rule-get-m10                    \ ~e1-msk' ~e0-msk m00' rul0 m10
+    #4 pick                             \ ~e1-msk' ~e0-msk m00' rul0 m10 ~e1-msk'
+    mask-and swap                       \ ~e1-msk' ~e0-msk m00' m10' rul0
+
+    \ Calc new rule m11 and m01 masks, by masking out edge positions that s/b 0.
+    dup rule-get-m11                    \ ~e1-msk' ~e0-msk m00' m10' rul0 m11
+    #4 pick                             \ ~e1-msk' ~e0-msk m00' m10' rul0 m11 ~e0-msk
+    mask-and swap                       \ ~e1-msk' ~e0-msk m00' m10' m11' rul0
+
+    rule-get-m01                        \ ~e1-msk' ~e0-msk m00' m10' m11' m01
+    #4 pick                             \ ~e1-msk' ~e0-msk m00' m10' m11' m01 ~e0-msk
+    mask-and                            \ ~e1-msk' ~e0-msk m00' m10' m11' m01'
+
+    \ Allocate new rule.
+    rule-allocate                       \ ~e1-msk' ~e0-msk m00' m10' m11' m01' rul
+
+    \ Set rule masks.
+    tuck _rule-set-m01                  \ ~e1-msk' ~e0-msk m00' m10' m11' rul
+    tuck _rule-set-m11                  \ ~e1-msk' ~e0-msk m00' m10' rul
+    tuck _rule-set-m10                  \ ~e1-msk' ~e0-msk m00' rul
+    tuck _rule-set-m00                  \ ~e1-msk' ~e0-msk rul
+
+    \ Clean up, return.
+    swap mask-deallocate                \ ~e1-msk' rul'
+    swap mask-deallocate                \ rul'
+
+    true
+;
+
+\ Return a rule where the initial region and the result region
+\ are restricted to a given region.
+: rule-within-region ( reg1 rul0 -- rul t | f )
+    \ Check args.
+    assert( tos is-rule? )
+    assert( nos is-region? )
+    over region-get-num-bits        \ reg1 rul0 rnb
+    over rule-get-num-bits          \ reg1 rul0 rnb unb
+    <> abort" num bits mismatch?"
+    \ cr ." rule-within-region: start" cr
+
+    over swap                       \ reg1 reg1 rul0
+    rule-restrict-initial-region    \ reg1, rul0' t | f
+    ifnot
+        drop
+        false
+        \ cr ." rule-within-region: exit 1" cr
+        exit
+    then
+
+    tuck                            \ rul0' reg1 rul0'
+    rule-restrict-result-region     \ rul0', rul0'' t | f
+    if
+        swap rule-deallocate
+        true
+        \ cr ." rule-within-region: exit 2" cr
+    else
+        rule-deallocate
+        false
+        \ cr ." rule-within-region: exit 3" cr
+    then
+;
+
+: rule-copy ( rul0 -- rul )
+    \ Check arg.
+    assert( tos is-rule? )
+
+    \ Allocate new rule.
+    rule-allocate           \ rul0 rul
+
+    over rule-get-m00 over _rule-set-m00    \ rul0 rul
+    over rule-get-m01 over _rule-set-m01    \ rul0 rul
+    over rule-get-m11 over _rule-set-m11    \ rul0 rul
+    swap rule-get-m10 over _rule-set-m10    \ rul
+;
+
+\ Return a list of rules after subtraction an region-to-avoid from
+\ a rule's initial region.
+: rule-subtract-from-initial-region ( reg1 rul0 -- rul-lst t | f )
+    assert( tos is-rule? )
+    assert( nos is-region? )
+
+    \ Check if rule initial region is wholly within the region to avoid.
+    dup rule-calc-initial-region    \ reg1 rul0 i-reg'
+    dup #3 pick region-superset?    \ reg1 rul0 i-reg' bool
+    if
+        region-deallocate
+        2drop
+        false
+        exit
+    then
+
+    \ Init rule list.
+    list-new swap                   \ reg1 rul0 rul-lst i-reg'
+
+    \ Check if the rule initial region intersects the given region.
+    dup #4 pick regions-intersect?  \ reg1 rul0 rul-lst i-reg' bool
+    if
+        \ Parse the rule.
+        #3 pick over                \ reg1 rul0 rul-lst i-reg' reg1 i-reg'
+        region-subtract             \ reg1 rul0 rul-lst i-reg' reg-lst'
+        swap region-deallocate      \ reg1 rul0 rul-lst reg-lst1'
+
+        \ Process each region.
+        dup                                 \ reg1 rul0 rul-lst reg-lst' reg-lst'
+        foreach                             \ reg1 rul0 rul-lst reg-lst' reg-lnk reg-x
+            #4 pick                         \ reg1 rul0 rul-lst reg-lst' reg-lnk reg-x rul0
+            rule-restrict-initial-region    \ reg1 rul0 rul-lst reg-lst' reg-lnk, rul0' t | f
+            if
+                #3 pick                     \ reg1 rul0 rul-lst reg-lst' reg-lnk rul0' rul-lst'
+                list-push-struct            \ reg1 rul0 rul-lst reg-lst' reg-lnk
+            then
+        next-item
+        region-list-deallocate              \ reg1 rul0 rul-lst
+        nip                                 \ reg1 rul-lst
+    else
+        \ Save the whole rule.
+        region-deallocate           \ reg1 rul0 rul-lst
+        swap rule-copy              \ reg1 rul-lst rul0'
+        over list-push-struct       \ reg1 rul-lst
+    then
+
+    nip                             \ rul-lst
+    check-list-return
+;
+
+\ Return a list of rules after subtraction an region-to-avoid from
+\ a rule's result region.
+: rule-subtract-from-result-region ( reg1 rul0 -- rul-lst t | f )
+    assert( tos is-rule? )
+    assert( nos is-region? )
+
+    \ Check if rule initial region is wholly within the region to avoid.
+    dup rule-calc-result-region     \ reg1 rul0 r-reg'
+    dup #3 pick region-superset?    \ reg1 rul0 r-reg' bool
+    if
+        region-deallocate
+        2drop
+        false
+        exit
+    then
+
+    \ Init rule list.
+    list-new swap                   \ reg1 rul0 rul-lst r-reg'
+
+    \ Check if the rule initial region intersects the given region.
+    dup #4 pick regions-intersect?  \ reg1 rul0 rul-lst r-reg' bool
+    if
+        \ Parse the rule.
+        #3 pick over                \ reg1 rul0 rul-lst r-reg' reg1 r-reg'
+        region-subtract             \ reg1 rul0 rul-lst r-reg' reg-lst'
+        swap region-deallocate      \ reg1 rul0 rul-lst reg-lst1'
+
+        \ Process each region.
+        dup                                 \ reg1 rul0 rul-lst reg-lst' reg-lst'
+        foreach                             \ reg1 rul0 rul-lst reg-lst' reg-lnk reg-x
+            #4 pick                         \ reg1 rul0 rul-lst reg-lst' reg-lnk reg-x rul0
+            rule-restrict-result-region     \ reg1 rul0 rul-lst reg-lst' reg-lnk, rul0' t | f
+            if
+                #3 pick                     \ reg1 rul0 rul-lst reg-lst' reg-lnk rul0' rul-lst'
+                list-push-struct            \ reg1 rul0 rul-lst reg-lst' reg-lnk
+            then
+        next-item
+        region-list-deallocate              \ reg1 rul0 rul-lst
+        nip                                 \ reg1 rul-lst
+    else
+        \ Save the whole rule.
+        region-deallocate           \ reg1 rul0 rul-lst
+        swap rule-copy              \ reg1 rul-lst rul0'
+        over list-push-struct       \ reg1 rul-lst
+    then
+
+    nip                             \ rul-lst
+    check-list-return
+;
+
+\ Return a rule prevented from being within a region.
+: rule-avoid-region ( reg1 rul0 -- rul-lst t | f )
+    \ Check args.
+    assert( tos is-rule? )
+    assert( nos is-region? )
+    over region-get-num-bits                \ reg1 rul0 rnb
+    over rule-get-num-bits                  \ reg1 rul0 rnb unb
+    <> abort" num bits mismatch?"
+
+    2dup rule-subtract-from-initial-region  \ reg1 rul0, rul-lst1' t | f
+    ifnot
+        2drop
+        false
+        exit
+    then
+
+    \ Init return list.
+    list-new                                \ reg1 rul0 rul-lst1' rul-lst2'
+    over                                    \ reg1 rul0 rul-lst1' rul-lst2' rul-lst1'
+    foreach                                 \ reg1 rul0 rul-lst1' rul-lst2' rul-lnk1' rul-x
+        #5 pick swap                        \ reg1 rul0 rul-lst1' rul-lst2' rul-lnk1' reg1 rul-x
+        rule-subtract-from-result-region    \ reg1 rul0 rul-lst1' rul-lst2' rul-lnk1', rul-lst3' t | f
+        if
+            dup                             \ reg1 rul0 rul-lst1' rul-lst2' rul-lnk1' rul-lst3' rul-lst3'
+            #3 pick                         \ reg1 rul0 rul-lst1' rul-lst2' rul-lnk1' rul-lst3' rul-lst3' rul-lst2'
+            rule-list-append-nosubs-xt      \ reg1 rul0 rul-lst1' rul-lst2' rul-lnk1' rul-lst3' rul-lst3' rul-lst2' xt
+            execute                         \ reg1 rul0 rul-lst1' rul-lst2' rul-lnk1' rul-lst3'
+            rule-list-deallocate-xt         \ reg1 rul0 rul-lst1' rul-lst2' rul-lnk1' rul-lst3' xt
+            execute                         \ reg1 rul0 rul-lst1' rul-lst2' rul-lnk1'
+        then
+    next-item
+                                            \ reg1 rul0 rul-lst1' rul-lst2'
+    swap rule-list-deallocate-xt            \ reg1 rul0 rul-lst2' rul-lst1' xt
+    execute                                 \ reg1 rul0 rul-lst2'
+
+    nip nip                                 \ rul-lst2'
+
+    check-list-return
+;
+
+\ Return true if the nos rule result region equals the tos rule initial region.
+: rules-linked? ( rul1 rul0 -- bool )
+    \ Check args.
+    assert( tos is-rule? )
+    assert( nos is-rule? )
+    \ cr ." rules-linked? " over .rule space dup .rule
+
+    \ Calc regions.
+    rule-calc-initial-region    \ rul-x reg-0'
+    swap                        \ reg-0' rul-x
+    rule-calc-result-region     \ reg-0' reg-1'
+    \ space over .region space dup .region
+
+    \ Make test.
+    2dup regions-eq?            \ reg-0' reg-1' bool
+
+    \ Clean up.
+    swap region-deallocate      \ reg-0' bool
+    swap region-deallocate      \ bool
+    \ space dup .bool cr
+;
+
+\ Apply a rule to a state, even if the state must be translated
+\ to be within the  rule's initial region.
+: rule-apply-to-state-extended ( sta1 rul0 -- sta t | f )
+    \ Check args.
+    assert( tos is-rule? )
+    assert( nos is-state? )
+
+    over                            \ sta1 rul0 sta1
+    over rule-calc-initial-region   \ sta1 rul0 sta1 n-reg'
+    tuck                            \ sta1 rul0 n-reg' sta1 n-reg'
+    region-superset-of-state?       \ sta1 rul0 n-reg' bool
+    if
+        region-deallocate           \ sta1 rul0
+        rule-apply-to-state         \ r-sta t | f
+    else
+        dup                         \ sta1 rul0 n-reg' n-reg'
+        #3 pick                     \ sta1 rul0 n-reg' n-reg' sta1
+        state-translate-to-region   \ sta1 rul0 n-reg' sta1'
+        swap region-deallocate      \ sta1 rul0 sta1'
+        rot drop                    \ rul0 sta1'
+        tuck swap                   \ sta1' sta1' rul0
+        rule-apply-to-state         \ sta1', r-sta t | f
+        invert abort" rule failed?"
+        swap state-deallocate       \ r-sta
+        true
+    then
 ;

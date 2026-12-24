@@ -60,6 +60,7 @@ sesneed-target-disp cell+   constant sesneed-actneed-disp   \ Zero, or an ActNee
 
 \ Set the target field from a sesneed instance, use only in this file.
 : _sesneed-set-target ( targ1 ned0 -- )
+    assert( tos sesneed-target-disp + @ 0= )
 
     sesneed-target-disp +   \ Add offset.
     !struct                 \ Set the field.
@@ -96,6 +97,12 @@ sesneed-target-disp cell+   constant sesneed-actneed-disp   \ Zero, or an ActNee
 
 \ End accessors.
 
+\ Allocate a new sesneed, field values will be zero.
+: sesneed-allocate ( -- sned )
+    sesneed-struct-id sesneed-mma   \ id mma
+    struct-allocate                 \ sned
+;
+
 \ Create a sesneed given:
 \ A sesneed type.
 \ A target.
@@ -108,8 +115,7 @@ sesneed-target-disp cell+   constant sesneed-actneed-disp   \ Zero, or an ActNee
     assert( 3os 0= if true else 3os is-actneed? then )
 
     \ Allocate instance.
-    sesneed-struct-id sesneed-mma
-    struct-allocate                 \  actned2 targ1 typ0 ned
+    sesneed-allocate                \  actned2 targ1 typ0 ned
 
     \ Store fields.
     tuck _sesneed-set-type          \ actned2 targ1 ned

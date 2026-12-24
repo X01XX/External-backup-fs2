@@ -59,6 +59,14 @@ state-header-disp cell+   constant state-number-disp
     state-number-disp + !
 ;
 
+\ End accessors.
+
+\ Allocate a new state, field values will be zero.
+: state-allocate ( -- sta )
+    state-struct-id state-mma   \ id mma
+    struct-allocate             \ sta
+;
+
 \ Return a new state struct instance address, with given data list and number bits.
 : state-new ( num1 nb0 -- sta )
     \ Check args.
@@ -73,8 +81,7 @@ state-header-disp cell+   constant state-number-disp
     u> abort" Number too large for number bits given"
 
     \ Allocate a state instance.
-    state-struct-id state-mma   \ num1 nb0 id mma
-    struct-allocate             \ num1 nb0 sta
+    state-allocate              \ num1 nb0 sta
 
     \ Set number bits.
     tuck                        \ num1 sta nb0 sta

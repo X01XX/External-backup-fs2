@@ -49,6 +49,7 @@ path-avoid-list-disp    cell+   constant path-traverse-list-disp    \ A regionco
     \ Check args.
     assert( tos is-path? )
     assert( nos is-regioncorr-list? )
+    assert( tos path-avoid-list-disp + @ 0= )
 
     \ Store list
     path-avoid-list-disp +  \ Add offset.
@@ -69,6 +70,7 @@ path-avoid-list-disp    cell+   constant path-traverse-list-disp    \ A regionco
     \ Check args.
     assert( tos is-path? )
     assert( nos is-regioncorr-list? )
+    assert( tos path-traverse-list-disp + @ 0= )
 
     \ Store list
     path-traverse-list-disp +   \ Add offset.
@@ -76,6 +78,12 @@ path-avoid-list-disp    cell+   constant path-traverse-list-disp    \ A regionco
 ;
 
 \ End accessors.
+
+\ Allocate a new path, field values will be zero.
+: path-allocate ( -- pth )
+    path-struct-id path-mma \ id mma
+    struct-allocate         \ pth
+;
 
 \ Create a path from a state-list.
 \ Given a list-to-avoid and the session max-regions.
@@ -85,8 +93,7 @@ path-avoid-list-disp    cell+   constant path-traverse-list-disp    \ A regionco
     assert( nos is-regioncorr-list? )
 
     \ Allocate instance.
-    path-struct-id path-mma
-    struct-allocate                 \ regc-avd1 regc0 pthx
+    path-allocate                   \ regc-avd1 regc0 pthx
 
     \ Calc traverse-list.
 

@@ -55,6 +55,7 @@ maskcorr-header-disp    cell+       constant maskcorr-list-disp   \ Mask list co
     \ Check args.
     assert( tos is-maskcorr? )
     assert( nos is-mask-list? )
+    assert( tos maskcorr-list-disp + @ 0= )
     \ assert( nos list-is-empty? invert )
 
     \ Store list
@@ -64,6 +65,12 @@ maskcorr-header-disp    cell+       constant maskcorr-list-disp   \ Mask list co
 
 \ End accessors.
 
+\ Allocate a new maskcorr, field values will be zero.
+: maskcorr-allocate ( -- mskc )
+    maskcorr-struct-id maskcorr-mma \ id mma
+    struct-allocate                 \ mskc
+;
+
 \ Create a maskcorr from a mask-list.
 : maskcorr-new ( msk-lst0 -- mskc )
     \ Check arg.
@@ -71,8 +78,7 @@ maskcorr-header-disp    cell+       constant maskcorr-list-disp   \ Mask list co
     assert( tos list-is-not-empty? )
 
     \ Allocate instance.
-    maskcorr-struct-id maskcorr-mma
-    struct-allocate                     \ msk-lst0 mskc
+    maskcorr-allocate                   \ msk-lst0 mskc
 
     \ Store list.
     tuck                                \ mskc msk-lst0 mskc

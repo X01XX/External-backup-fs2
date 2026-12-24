@@ -80,6 +80,8 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
 
 \ Set the region of a group instance, use only in this file.
 : _group-set-region ( reg1 grp0 -- )
+    assert( tos group-region-disp + @ 0= )
+
     group-region-disp + \ Add offset.
     !struct             \ Set the field.
 ;
@@ -135,6 +137,8 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
 
 \ Set the squares field of a group instance, use only in this file.
 : _group-set-squares ( sqr-lst grp0 -- )
+    assert( tos group-squares-disp + @ 0= )
+
     group-squares-disp +    \ Add offset.
     !struct                 \ Set the field.
 ;
@@ -219,7 +223,9 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     then
 ;
 
-\ Calc, and set, group pnc, based on group square list.
+\ Calc, and set, group pnc, based on the first
+\ square in the group square list, and its far square
+\ in the group region.
 : _group-calc-set-pnc ( grp0 -- )
     \ Check arg.
     assert( tos is-group? )
@@ -229,40 +235,38 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     over group-get-s-region         \ grp0 reg r-reg
     regions-eq?                     \ grp0 bool
     ifnot
-        false
-        swap                        \ false grp0
-        _group-set-pnc
+        false swap _group-set-pnc
         exit
     then
 
-    \ Look for a pair of pnc squares.
-    dup group-get-squares               \ grp0 sqr-lst
-    square-list-pnc-squares             \ grp0, pnc-lst' t | f
-    if
-        dup square-list-region          \ grp0, pnc-lst', pnc-reg' t | f
-        if
-            swap square-list-deallocate \ grp0 pnc-reg'
-            2dup swap                   \ grp0 pnc-reg' pnc-reg' grp0
-            group-get-region            \ grp0 pnc-reg' pnc-reg' grp-reg
-            regions-eq?                 \ grp0 pnc-reg' bool
-            swap region-deallocate      \ grp0 bool
-            if
-                true
-                swap                    \ false grp0
-                _group-set-pnc
-            else
-                false
-                swap                    \ false grp0
-                _group-set-pnc
-            then
-        else
-            true abort" unexpected"
-        then
-    else
-        false
-        swap                        \ false grp0
-        _group-set-pnc
+    \ Check first square.
+    dup group-get-squares           \ grp0 sqrs
+    list-get-first-item             \ grp0 sqr
+    square-get-pnc                  \ grp0 bool
+    ifnot
+        false swap _group-set-pnc
+        exit
     then
+
+    \ Check if far square exists.
+    dup group-get-squares           \ grp0 sqrs
+    dup list-get-first-item         \ grp0 sqrs sqr
+    square-get-state                \ grp0 sqrs sta
+    #2 pick group-get-region        \ grp0 sqrs sta reg
+    region-far-state                \ grp0 sqrs sta-f'
+    2dup swap square-list-find      \ grp0 sqrs sta-f', sqr t | f
+    ifnot
+        state-deallocate            \ grp0 sqrs
+        drop                        \ grp0
+        false swap _group-set-pnc
+        exit
+    then
+
+    \ Check use for square pnc.
+    square-get-pnc                  \ grp0 sqrs sta-f' bool
+    swap state-deallocate           \ grp0 sqrs bool
+    nip                             \ grp0 bool
+    swap _group-set-pnc
 ;
 
 : group-get-inst-ids ( grp0 -- act-id dom-id )
@@ -271,6 +275,12 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
 
     dup group-get-act-inst-id
     swap group-get-dom-inst-id
+;
+
+\ Allocate a new group, field values will be zero.
+: group-allocate ( -- grp )
+    group-struct-id group-mma   \ id mma
+    struct-allocate             \ grp
 ;
 
 \ Return a new group, given a domain id, action id, region and square-list.
@@ -315,8 +325,7 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     then
 
     \ Allocate instance.
-    group-struct-id group-mma       \ sqrs4 reg3 act-id2 dom-id1 | s-reg' ruls' id mma
-    struct-allocate                 \ sqrs4 reg3 act-id2 dom-id1 | s-reg' ruls' grp
+    group-allocate                  \ sqrs4 reg3 act-id2 dom-id1 | s-reg' ruls' grp
 
     \ Set fields.
     tuck _group-set-rules           \ sqrs4 reg3 act-id2 dom-id1 | s-reg' grp
@@ -431,65 +440,52 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     then
 
     \ Check if square pn GT group pn.
+    \ So a group of single-sample squares could be changed,
+    \ not invalidated by, a square that became pn = 2.
     over square-get-pn          \ sqr1 grp0 s-pn
     over group-get-pn           \ sqr1 grp0 s-pn g-pn
     >
     if
         \ Update s-region and rules.
-        dup                     \ sqr1 grp0 grp0
-        _group-update-s-region  \ sqr1 grp0
-        _group-update-rules     \ sqr1 bool
-        ifnot
-            drop
-            false
-            exit
+        dup _group-update-s-region  \ sqr1 grp0
+        dup _group-update-rules     \ sqr1 grp0 bool
+        invert abort" rule calc should work"
+    else
+        \ Check if square pn = group pn, and not in s-region.
+        over square-get-pn                  \ sqr1 grp0 s-pn
+        over group-get-pn                   \ sqr1 grp0 s-pn g-pn
+        =
+        if
+            over square-get-state           \ sqr1 grp0 sta
+            over group-get-region           \ sqr1 grp0 sta reg
+            region-superset-of-state?       \ sqr1 grp0 bool
+            ifnot
+                \ Update s-region and rules.
+                dup _group-update-s-region  \ sqr1 grp0
+                dup _group-update-rules     \ sqr1 grp0 bool
+                invert abort" rule calc should work"
+            then
         then
-
-        drop
-        true
-        \ cr ." group-check-changed-square: exit 3: " .stack cr
-        exit
     then
 
-    \ Check if square is pnc.
-    over square-get-pnc         \ sqr1 grp0 s-pnc
-    ifnot
-        2drop
-        true
-        \ cr ." group-check-changed-square: exit 3" cr
-        exit
-    then
-
-    \ Check if group-region equals group-s-region.
-    dup _group-region-eq-s-region?   \ sqr1 grp0 bool
-    ifnot
-        2drop
-        true
-        \ cr ." group-check-changed-square: exit 4" cr
-        exit
-    then
-
-    \ See if the square's change allows setting the group's pnc to true.
+    \ See if the square's change affects the group's pnc value.
     _group-calc-set-pnc             \ sqr1
     drop
     true
     \ cr ." group-check-changed-square: end: " .stack cr
 ;
 
-\ Attempt to add a square to a group.
+\ Attempt to add a new, single-sample, square to a group.
 \ The addition may invalidate the group.
 \ Return true if the addition is Ok.
 : group-add-new-square ( sqr1 grp0 -- bool )
     \ Check args.
     assert( tos is-group? )
     assert( nos is-square? )
-    \ cr ." group-add-new-square: start: "  .stack cr
-    \ cr ." group-add-new-square: " over .square dup .group cr
+    assert( nos square-get-num-samples 1 = )
+    \ cr ." group-add-new-square: start: " over .square dup .group cr
 
-    \ Check that square is new.
-    over square-get-num-samples 1 <> if cr ." New square gt 1 samples?" cr then
-
-    \ Check that the square is a subset of the group's region.
+    \ Check that the square state is a subset of the group's region.
     over square-get-state                   \ sqr1 grp0 sta
     over group-get-region                   \ sqr1 grp0 sta reg
     region-superset-of-state?               \ sqr1 grp0 bool
@@ -505,11 +501,7 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     over group-get-squares                  \ sqr1 grp0 sta sqr-lst
     square-list-find                        \ sqr1 grp0, sqr t | f
     if
-        \ Square already in, maybe new, group.
-        2drop drop
-        true
-        \ cr ." group-add-new-square: exit 2: "  cr
-        exit
+        cr ." square already in list?" abort
     then
 
     \ Check if the square will invalidate the group.
@@ -530,25 +522,10 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     over square-get-state                   \ sqr1 grp0 sta
     over group-get-s-region                 \ sqr1 grp0 sta r-reg
     region-superset-of-state?               \ sqr1 grp0 bool
-    if
-        over square-get-rules               \ sqr1 grp0 s-ruls
-        over group-get-rules                \ sqr1 grp0 s-ruls g-rules
-        rule-list-superset?                 \ sqr1 grp0 bool
-        ifnot
-            2drop
-            false
-            \ cr ." group-add-new-square: exit 4: " cr
-            exit
-        then
-    else
+    ifnot
         dup _group-update-s-region          \ sqr1 grp0
         dup _group-update-rules             \ sqr1 grp0 bool
-        ifnot
-            2drop
-            false
-            \ cr ." group-add-new-square: exit 5: "  cr
-            exit
-        then
+        invert abort" rules cal should work"
         dup _group-calc-set-pnc             \ sqr1 grp0
     then
 
@@ -578,8 +555,9 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     regions-eq?
 ;
 
-\ Return an actionstep if a rule applied to a from-state
-\ can produce at least one wanted bit change.
+\ Return an actstep if a rule can produce at least one wanted bit change.
+\ Allow a step where the from-state needs to be changed to reach the rule
+\ initial region.
 : _group-get-wanted-change-steps2 ( rule3 cngs2 from-sta1 grp0 -- actstp t | f)
     \ Check args.
     assert( tos is-group? )
@@ -587,45 +565,74 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     assert( 3os is-changes? )
     assert( 4os is-rule? )
 
-    \ Get result of applying rule to from-state.
-    over #4 pick                    \ rul3 cngs2 f-sta1 grp0 f-sta1 rule3
-    rule-apply-to-state             \ rul3 cngs2 f-sta1 grp0, r-sta' t | f
-    invert abort" rule failed?"
-
-    \ Check if result is eq from-sta1.
-    #2 pick                         \ rul3 cngs2 f-sta1 grp0 r-sta' f-sta1
-    over states-eq?                 \ rul3 cngs2 f-sta1 grp0 r-sta' bool
-    if
-        \ No change in result.
-        state-deallocate            \ rul3 cngs2 f-sta1 grp0
-        2drop 2drop
-        false
-        exit
-    then
-
-    \ Check result contains a wanted change.
-    #3 pick #5 pick                     \ rul3 cngs2 f-sta1 grp0 r-sta' cngs2 rul3
-    rule-includes-at-least-one-change?  \ rul3 cngs2 f-sta1 grp0 r-sta' bool
+    \ Check if the rule contains a wanted change.
+    #2 pick                             \ rul3 cngs2 f-sta1 grp0 cngs2
+    #4 pick                             \ rul3 cngs2 f-sta1 grp0 cngs2 rul3
+    rule-includes-at-least-one-change?  \ rul3 cngs2 f-sta1 grp0 bool
     ifnot
-        state-deallocate                \ rul3 cngs2 f-sta1 grp0
+        \ No wanted change, return false.
         2drop 2drop
         false
         exit
     then
 
-    \ Make actionstep.
-    #2 pick                         \ rul3 cngs2 f-sta1 grp0 r-sta' f-sta1
-    #2 pick group-get-inst-ids      \ rul3 cngs2 f-sta1 grp0 r-sta' f-sta1 act-id dom-id
-    actionstep-new                  \ rul3 cngs2 f-sta1 grp0 actstp
+    \ Check if from-state intersects the rule initial region.
+    #3 pick rule-calc-initial-region    \ rul3 cngs2 f-sta1 grp0 i-reg'
+    #2 pick                             \ rul3 cngs2 f-sta1 grp0 i-reg' f-sta1
+    over                                \ rul3 cngs2 f-sta1 grp0 i-reg' f-sta1 i-reg'
+    region-superset-of-state?           \ rul3 cngs2 f-sta1 grp0 i-reg' bool
+
+    \ Set up from-state or translated from-state.
+    if
+        region-deallocate               \ rul3 cngs2 f-sta1 grp0
+        over state-copy                 \ rul3 cngs2 f-sta1 grp0 f-sta1'
+    else
+        \ Tanslate from-state to rule initial region, with fewest changes.
+        dup                             \ rul3 cngs2 f-sta1 grp0 i-reg' i-reg'
+        #3 pick                         \ rul3 cngs2 f-sta1 grp0 i-reg' i-reg' f-sta1
+        state-translate-to-region       \ rul3 cngs2 f-sta1 grp0 i-reg' f-sta1'
+
+        \ Check if going to the rule initial region requires a needed change.
+        dup #4 pick                     \ rul3 cngs2 f-sta1 grp0 i-reg' f-sta1' f-sta1' f-sta1
+        changes-new-state-to-state      \ rul3 cngs2 f-sta1 grp0 i-reg' f-sta1' cngs'
+        dup                             \ rul3 cngs2 f-sta1 grp0 i-reg' f-sta1' cngs' cngs'
+        #6 pick                         \ rul3 cngs2 f-sta1 grp0 i-reg' f-sta1' cngs' cngs' cngs2
+        changes-intersect?              \ rul3 cngs2 f-sta1 grp0 i-reg' f-sta1' cngs' bool
+        swap changes-deallocate         \ rul3 cngs2 f-sta1 grp0 i-reg' f-sta1' bool
+        if
+            \ Step with a needed change must be done before this rule is used, so skip it for now.
+            state-deallocate            \ rul3 cngs2 f-sta1 grp0 i-reg'
+            region-deallocate           \ rul3 cngs2 f-sta1 grp0
+            2drop 2drop
+            false
+            exit
+        then
+
+        swap region-deallocate          \ rul3 cngs2 f-sta1 grp0 f-sta1'
+    then
+                                        \ rul3 cngs2 f-sta1 grp0 f-sta1'
+
+    \ Apply the rule to the from-state, to get the result state.
+    dup                                 \ rul3 cngs2 f-sta1 grp0 f-sta1' f-sta1'
+    #5 pick                             \ rul3 cngs2 f-sta1 grp0 f-sta1' f-sta1' rul3
+    rule-apply-to-state                 \ rul3 cngs2 f-sta1 grp0 f-sta1', r-sta' t | f
+    invert abort" apply rule failed?"
+
+    \ Make an actstep.
+    swap                                \ rul3 cngs2 f-sta1 grp0 r-sta' f-sta1'
+    #2 pick group-get-inst-ids          \ rul3 cngs2 f-sta1 grp0 r-sta' f-sta1' act-id dom-id
+    actstep-new                         \ rul3 cngs2 f-sta1 grp0 actstp
 
     \ Return.
-    2nip                            \ rul3 grp0 actstp
-    nip nip                         \ actstp
+    2nip                                \ rul3 grp0 actstp
+    nip nip                             \ actstp
+
     true
 ;
 
-\ Return actionstep list if a group's rules can be used on a state,
-\ to produce at least one wanted bit change.
+\ Return actstep list if a group's rules can be used on a state,
+\ to produce at least one wanted bit change, between a from-state
+\ and a to-state.
 : group-get-wanted-change-steps ( cngs2 from-sta1 grp0 -- actstp-lst t | f )
     \ Check args.
     assert( tos is-group? )
@@ -636,15 +643,6 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     \ Check pn value.
     dup group-get-pn                    \ cngs2 f-sta1 grp0 pn
     0= if
-        2drop drop
-        false
-        exit
-    then
-
-    \ Check if group can be applied to from-state.
-    2dup group-get-s-region             \ cngs2 f-sta1 grp0 f-sta1 s-reg
-    region-superset-of-state?           \ cngs2 f-sta1 grp0 bool
-    ifnot
         2drop drop
         false
         exit
@@ -687,9 +685,9 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
         \ Get and set the alternate result.
         #4 pick                         \ cngs2 f-sta1 grp0 rul-lst ret-lst' actstp f-sta1
         #3 pick list-get-second-item    \ cngs2 f-sta1 grp0 rul-lst ret-lst' actstp f-sta1 rul1
-        rule-apply-to-state             \ cngs2 f-sta1 grp0 rul-lst ret-lst' actstp, r-sta1 t | f
+        rule-apply-to-state-extended    \ cngs2 f-sta1 grp0 rul-lst ret-lst' actstp, r-sta1 t | f
         invert abort" rule failed?"
-        over actionstep-set-alt-to      \ cngs2 f-sta1 grp0 rul-lst ret-lst' actstp
+        over actstep-set-alt-to         \ cngs2 f-sta1 grp0 rul-lst ret-lst' actstp
 
         \ Save step to return list.
         over list-push-struct           \ cngs2 f-sta1 grp0 rul-lst ret-lst'
@@ -703,9 +701,9 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
         \ Get and set the alternate result.
         #4 pick                         \ cngs2 f-sta1 grp0 rul-lst ret-lst' actstp f-sta1
         #3 pick list-get-first-item     \ cngs2 f-sta1 grp0 rul-lst ret-lst' actstp f-sta1 rul0
-        rule-apply-to-state             \ cngs2 f-sta1 grp0 rul-lst ret-lst' actstp, r-sta0 t | f
+        rule-apply-to-state-extended    \ cngs2 f-sta1 grp0 rul-lst ret-lst' actstp, r-sta0 t | f
         invert abort" rule failed?"
-        over actionstep-set-alt-to      \ cngs2 f-sta1 grp0 rul-lst ret-lst' actstp
+        over actstep-set-alt-to         \ cngs2 f-sta1 grp0 rul-lst ret-lst' actstp
 
         \ Save step to return list.
         over list-push-struct           \ cngs2 f-sta1 grp0 rul-lst ret-lst'
@@ -881,4 +879,220 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     swap                    \ reg0 grp1
     group-get-region        \ reg0 reg1
     regions-adjacent?
+;
+
+: region-transtate-state-to ( sta1 reg0 -- sta )
+    \ Check args.
+    assert( tos is-region? )
+    assert( nos is-state? )
+
+    2dup region-superset-of-state?      \ sta1 reg0 bool
+
+    if
+        \ Take current state.
+        drop                            \ sta1
+        state-copy                      \ sta1'
+    else
+        \ Translate state to region, with fewest changes.
+        swap                            \ reg0 sta1
+        state-translate-to-region       \ sta1'
+    then
+;
+
+\ Return an actstep if a rule can produce at least one bit change
+\ from the 3os state toward the nos state.
+\ Allow a step where the from-state needs to be changed to reach the rule
+\ initial region.
+: _group-get-forward-steps2 ( rule3 to-sta2 from-sta1 grp0 -- actstp t | f)
+    \ Check args.
+    assert( tos is-group? )
+    assert( nos is-state? )
+    assert( 3os is-state? )
+    assert( 4os is-rule? )
+
+    \ Check if from-state intersects the rule initial region.
+    #3 pick rule-calc-initial-region    \ rul3 t-sta2 f-sta1 grp0 i-reg'
+    #2 pick                             \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1
+    over                                \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1 i-reg'
+    region-superset-of-state?           \ rul3 t-sta2 f-sta1 grp0 i-reg' bool
+
+    \ Set up from-state or translated from-state.
+    if
+        region-deallocate               \ rul3 t-sta2 f-sta1 grp0
+        over state-copy                 \ rul3 t-sta2 f-sta1 grp0 f-sta1'
+    else
+        \ Translate from-state to rule initial region, with fewest changes.
+        dup                             \ rul3 t-sta2 f-sta1 grp0 i-reg' i-reg'
+        #3 pick                         \ rul3 t-sta2 f-sta1 grp0 i-reg' i-reg' f-sta1
+        state-translate-to-region       \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1'
+
+        \ Check if going to the rule initial region requires a needed change.
+        dup #4 pick                     \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1' f-sta1' f-sta1
+        changes-new-state-to-state      \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1' cngs'
+        dup                             \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1' cngs' cngs'
+        #6 pick                         \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1' cngs' cngs' t-sta2
+        changes-intersect?              \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1' cngs' bool
+        swap changes-deallocate         \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1' bool
+        if
+            \ Step with a needed change must be done before this rule is used, so skip it for now.
+            state-deallocate            \ rul3 t-sta2 f-sta1 grp0 i-reg'
+            region-deallocate           \ rul3 t-sta2 f-sta1 grp0
+            2drop 2drop
+            false
+            exit
+        then
+
+        swap region-deallocate          \ rul3 t-sta2 f-sta1 grp0 f-sta1'
+
+        \ Check from state.
+        #3 pick #3 pick #2 pick         \ rul3 t-sta2 f-sta1 grp0 f-sta1' t-sta2 f-sta1 f-sta1'
+        state-between?                  \ rul3 t-sta2 f-sta1 grp0 f-sta1' bool
+        ifnot
+            state-deallocate
+            2drop 2drop
+            false
+            exit
+        then
+    then
+                                        \ rul3 t-sta2 f-sta1 grp0 f-sta1'
+
+
+    \ Apply the rule to the from-state, to get the result state.
+    dup                                 \ rul3 t-sta2 f-sta1 grp0 f-sta1' f-sta1'
+    #5 pick                             \ rul3 t-sta2 f-sta1 grp0 f-sta1' f-sta1' rul3
+    rule-apply-to-state                 \ rul3 t-sta2 f-sta1 grp0 f-sta1', r-sta' t | f
+    invert abort" apply rule failed?"
+
+    \ Check to state ne from state.
+    dup                                 \ rul3 t-sta2 f-sta1 grp0 f-sta1' r-sta' r-sta'
+    #2 pick                             \ rul3 t-sta2 f-sta1 grp0 f-sta1' r-sta' r-sta' f-sta1'
+    states-eq?                          \ rul3 t-sta2 f-sta1 grp0 f-sta1' r-sta' bool
+    if
+        state-deallocate
+        state-deallocate
+        2drop 2drop
+        false
+        exit
+    then
+
+    \ Check state between from-sta1' and to-sta2.
+    over                                \ rul3 t-sta2 f-sta1 grp0 f-sta1' r-sta' f-sta1'
+    #5 pick                             \ rul3 t-sta2 f-sta1 grp0 f-sta1' r-sta' f-sta1' t-sta2
+    #2 pick                             \ rul3 t-sta2 f-sta1 grp0 f-sta1' r-sta' f-sta1' t-sta2 r-sta'
+    state-between?                      \ rul3 t-sta2 f-sta1 grp0 f-sta1' r-sta'
+    ifnot
+        state-deallocate
+        state-deallocate
+        2drop 2drop
+        false
+        exit
+    then
+
+    \ Make an actstep.
+    swap                                \ rul3 t-sta2 f-sta1 grp0 r-sta' f-sta1'
+    #2 pick group-get-inst-ids          \ rul3 t-sta2 f-sta1 grp0 r-sta' f-sta1' act-id dom-id
+    actstep-new                         \ rul3 t-sta2 f-sta1 grp0 actstp
+
+    \ Return.
+    2nip                                \ rul3 grp0 actstp
+    nip nip                             \ actstp
+
+    true
+;
+
+\ Return actstep list if a group's rules can be used on a state,
+\ to produce at least one wanted bit change, between a from-state
+\ and a to-state.
+: group-get-forward-steps ( to-sta2 from-sta1 grp0 -- actstp-lst t | f )
+    \ Check args.
+    assert( tos is-group? )
+    assert( nos is-state? )
+    assert( 3os is-state? )
+    \ cr ." group-get-wanted-change-steps: " over .state space dup .group cr
+
+    \ Check pn value.
+    dup group-get-pn                    \ t-sta2 f-sta1 grp0 pn
+    0= if
+        2drop drop
+        false
+        exit
+    then
+
+    \ Process group rules.
+    dup group-get-rules                 \ t-sta2 f-sta1 grp0 rul-lst
+    dup list-get-length                 \ t-sta2 f-sta1 grp0 rul-lst len
+
+    1 =                                 \ t-sta2 f-sta1 grp0 rul-lst bool
+    if
+        \ Handle single-result rule.
+        list-get-first-item             \ t-sta2 f-sta1 grp0 rul0
+        #3 pick #3 pick #3 pick         \ t-sta2 f-sta1 grp0 rul0 t-sta2 f-sta1 grp0
+        _group-get-forward-steps2       \ t-sta2 f-sta1 grp0, actstp t | f
+        if
+            list-new tuck               \ t-sta2 f-sta1 grp0 ret-lst actstp ret-lst
+            list-push-struct            \ t-sta2 f-sta1 grp0 ret-lst
+            2nip                        \ grp0 ret-lst
+            nip
+            true
+            exit
+        else
+            2drop drop
+            false
+            exit
+        then
+    then
+
+    \ Must be two rules.
+
+    \ Init return list.
+    list-new                            \ t-sta2 f-sta1 grp0 rul-lst ret-lst'
+
+    \ If rule0 changes, and rule1 does not.
+    if
+        exit
+    then
+
+    \ If rule1 changes, and rule 0 does not.
+    if
+        exit
+    then
+
+    \ Calc new f-sta1, if needed.
+
+    \ Calc rule0 result, check if it is within f-sta1' and t-fsa.
+
+    \ Calc rule1 result, check if it is within f-sta1' and t-fsa.
+
+    \ Make two actsteps.
+
+
+    exit
+    \ eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+
+    \ Check the first rule.
+    over list-get-first-item            \ t-sta2 f-sta1 grp0 rul-lst ret-lst' rul0
+    #5 pick #5 pick #5 pick             \ t-sta2 f-sta1 grp0 rul-lst ret-lst' rul0 t-sta2 f-sta1 grp0
+    _group-get-forward-steps2           \ t-sta2 f-sta1 grp0 rul-lst ret-lst', actstp t | f
+    if
+        \ Check the second rule.
+        over list-get-second-item           \ t-sta2 f-sta1 grp0 rul-lst ret-lst' rul1
+        #5 pick #5 pick #5 pick             \ t-sta2 f-sta1 grp0 rul-lst ret-lst' rul1 t-sta2 f-sta1 grp0
+        _group-get-forward-steps2           \ t-sta2 f-sta1 grp0 rul-lst ret-lst', actstp t | f
+        if
+        \ Get and set the alternate result.
+        #4 pick                         \ t-sta2 f-sta1 grp0 rul-lst ret-lst' actstp f-sta1
+        #3 pick list-get-first-item     \ t-sta2 f-sta1 grp0 rul-lst ret-lst' actstp f-sta1 rul0
+        rule-apply-to-state-extended    \ t-sta2 f-sta1 grp0 rul-lst ret-lst' actstp, r-sta0 t | f
+        invert abort" rule failed?"
+        over actstep-set-alt-to         \ t-sta2 f-sta1 grp0 rul-lst ret-lst' actstp
+
+        \ Save step to return list.
+        over list-push-struct           \ t-sta2 f-sta1 grp0 rul-lst ret-lst'
+        then
+    then
+
+    \ Return.
+    2nip                                \ t-sta2 rul-lst ret-lst'
+    nip nip                             \ ret-lst'
+    check-list-return
 ;

@@ -4,8 +4,8 @@
 
 \ Struct fields
 0                                   constant planstep-header-disp       \ 16-bits [0] struct id [1] use count.
-planstep-header-disp        cell+   constant planstep-actionstep-disp   \ ActionStep to take.
-planstep-actionstep-disp    cell+   constant planstep-from-disp         \ From StateCorr.
+planstep-header-disp        cell+   constant planstep-actstep-disp      \ actstep to take.
+planstep-actstep-disp       cell+   constant planstep-from-disp         \ From StateCorr.
 planstep-from-disp          cell+   constant planstep-to-disp           \ To StateCorr.
 
 0 value planstep-mma \ Storage for planstep mma instance.
@@ -35,23 +35,24 @@ planstep-from-disp          cell+   constant planstep-to-disp           \ To Sta
 
 \ Start accessors.
 
-\ Return the actionstep field from a planstep instance.
-: planstep-get-actionstep ( plnstp0 -- actstp )
+\ Return the actstep field from a planstep instance.
+: planstep-get-actstep ( plnstp0 -- actstp )
     \ Check arg.
     assert( tos is-planstep? )
 
-    planstep-actionstep-disp +  \ Add offset.
-    @                           \ Fetch the field.
+    planstep-actstep-disp + \ Add offset.
+    @                       \ Fetch the field.
 ;
 
-\ Set the from actionstep field from a planstep instance, use only in this file.
-: _planstep-set-actionstep ( actstp1 plnstp0 -- )
+\ Set the from actstep field from a planstep instance, use only in this file.
+: _planstep-set-actstep ( actstp1 plnstp0 -- )
     \ Check arg.
     assert( tos is-planstep? )
-    assert( nos is-actionstep? )
+    assert( nos is-actstep? )
+    assert( tos planstep-actstep-disp + @ 0= )
 
-    planstep-actionstep-disp +  \ Add offset.
-    !struct                     \ Set the field.
+    planstep-actstep-disp + \ Add offset.
+    !struct                 \ Set the field.
 ;
 
 \ Return the from statecorr field from a planstep instance.
@@ -68,6 +69,7 @@ planstep-from-disp          cell+   constant planstep-to-disp           \ To Sta
     \ Check arg.
     assert( tos is-planstep? )
     assert( nos is-statecorr? )
+    assert( tos planstep-from-disp + @ 0= )
 
     planstep-from-disp +    \ Add offset.
     !struct                 \ Set the field.
@@ -88,6 +90,7 @@ planstep-from-disp          cell+   constant planstep-to-disp           \ To Sta
     \ Check arg.
     assert( tos is-planstep? )
     assert( nos is-statecorr? )
+    assert( tos planstep-to-disp + @ 0= )
 
     planstep-to-disp +      \ Add offset.
     !struct                 \ Set the field.
@@ -95,21 +98,26 @@ planstep-from-disp          cell+   constant planstep-to-disp           \ To Sta
 
 \ End accessors.
 
+\ Allocate a new planstep, field values will be zero.
+: planstep-allocate ( -- plnstp )
+    planstep-struct-id planstep-mma \ id mma
+    struct-allocate                 \ plnstp
+;
+
 \ Create a planstep from two statecorrs on the stack.
 \ The statecorrs cannot be the same.
 : planstep-new ( stac2 stac1 actstp0 -- plnstp )
     \ Check args.
-    assert( tos is-actionstep? )
+    assert( tos is-actstep? )
     assert( nos is-statecorr? )
     assert( 3os is-statecorr? )
     assert( #2 pick #2 pick statecorrs-eq? invert )
 
     \ Allocate instance.
-    planstep-struct-id planstep-mma \ stac2 stac1 actstp0 id mma
-    struct-allocate                 \ stac2 stac1 actstp0 plnstp
+    planstep-allocate               \ stac2 stac1 actstp0 plnstp
 
     \ Store fields.
-    tuck _planstep-set-actionstep   \ stac2 stac1 plnstp
+    tuck _planstep-set-actstep      \ stac2 stac1 plnstp
     tuck _planstep-set-from         \ stac2 plnstp
     tuck _planstep-set-to           \ plnstp
 ;
@@ -120,7 +128,7 @@ planstep-from-disp          cell+   constant planstep-to-disp           \ To Sta
     assert( tos is-planstep? )
 
     s" ( plnstp " type
-    space dup planstep-get-actionstep .actionstep
+    space dup planstep-get-actstep .actstep
     space ." From: " dup planstep-get-from .statecorr
     space ." To: " planstep-get-to .statecorr
     s" )" type
@@ -137,7 +145,7 @@ planstep-from-disp          cell+   constant planstep-to-disp           \ To Sta
     #2 <
     if
         \ Deallocate fields.
-        dup planstep-get-actionstep actionstep-deallocate
+        dup planstep-get-actstep actstep-deallocate
         dup planstep-get-from statecorr-deallocate
         dup planstep-get-to statecorr-deallocate
 

@@ -51,6 +51,7 @@ defregdefparts-region-disp  cell+   constant defregdefparts-parts-disp   \ A lis
     \ Check args.
     assert( tos is-defregdefparts? )
     assert( nos is-region? )
+    assert( tos defregdefparts-region-disp + @ 0= )
 
     \ Store list
     defregdefparts-region-disp +    \ Add offset.
@@ -71,6 +72,7 @@ defregdefparts-region-disp  cell+   constant defregdefparts-parts-disp   \ A lis
     \ Check args.
     assert( tos is-defregdefparts? )
     assert( nos is-region-list? )
+    assert( tos defregdefparts-parts-disp + @ 0= )
 
     \ Store list
     defregdefparts-parts-disp + \ Add offset.
@@ -79,23 +81,28 @@ defregdefparts-region-disp  cell+   constant defregdefparts-parts-disp   \ A lis
 
 \ End accessors.
 
+\ Allocate a new defregdefparts, field values will be zero.
+: defregdefparts-allocate ( -- rul )
+    defregdefparts-struct-id defregdefparts-mma \ id mma
+    struct-allocate                             \ dfrgprts
+;
+
 \ Create a defregdefparts from a region and  defining parts list.
-: defregdefparts-new ( reg-lst1 reg0 -- dfprcts )
+: defregdefparts-new ( reg-lst1 reg0 -- dfrgprts )
     \ Check arg.
     assert( tos is-region? )
     assert( nos is-region-list? )
 
     \ Allocate instance.
-    defregdefparts-struct-id defregdefparts-mma
-    struct-allocate                 \ reg-lst1 reg0 defregdefparts
+    defregdefparts-allocate         \ reg-lst1 reg0 dfrgprts
 
     \ Store fields.
-    tuck _defregdefparts-set-region \ reg-lst1 defregdefparts
-    tuck _defregdefparts-set-parts  \ defregdefparts
+    tuck _defregdefparts-set-region \ reg-lst1 dfrgprts
+    tuck _defregdefparts-set-parts  \ dfrgprts
 ;
 
 \ Print a defregdefparts instance.
-: .defregdefparts ( dfrgcts0 -- )
+: .defregdefparts ( dfrgprts0 -- )
     \ Check arg.
     assert( tos is-defregdefparts? )
 
@@ -108,20 +115,20 @@ defregdefparts-region-disp  cell+   constant defregdefparts-parts-disp   \ A lis
 ;
 
 \ Deallocate the given defregdefparts, if its use count is 1 or 0.
-: defregdefparts-deallocate ( defregdefparts0 -- )
+: defregdefparts-deallocate ( dfrgprts0 -- )
     \ Check arg type, and double deallocation.
     assert( tos is-defregdefparts? )
 
-    dup struct-get-use-count            \ defregdefparts0 count
+    dup struct-get-use-count            \ dfrgprts0 count
     dup 0< abort" invalid use count"
 
     #2 <
     if
         \ Deallocate fields.
-        dup defregdefparts-get-region        \ defregdefparts0 reg
+        dup defregdefparts-get-region        \ dfrgprts0 reg
         region-deallocate
 
-        dup defregdefparts-get-parts         \ defregdefparts0 reg-lst
+        dup defregdefparts-get-parts         \ dfrgprts0 reg-lst
         region-list-deallocate
 
         \ Deallocate instance.

@@ -66,10 +66,15 @@ link-next-disp      cell+   constant link-data-disp
 ;
 \ End accessors.
 
+\ Allocate a new link, field values will be zero.
+: link-allocate ( -- lnk )
+    link-struct-id link-mma \ id mma
+    struct-allocate         \ lnk
+;
+
 \ Return a new link struct instance address, with given data value, zero next-value.
 : link-new ( data-val -- link-addr )
-    link-struct-id link-mma     \ data-val id mma
-    struct-allocate             \ data-val link
+    link-allocate               \ data-val link
 
     tuck                        \ link data-val link
     _link-set-data              \ link

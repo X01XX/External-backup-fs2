@@ -6,7 +6,6 @@
 \
 \ Each number is prime, 5 digits, and fits within 16 bits.
 \ The digit pairs [0][1], [1][2], [2][3], and [3][4] are prime.
-\ No digit appears more than twice. (avoids 111)
 \ No digit appears consecutively.   (avoids 11)
 \
 \ Struct ids in use.
@@ -25,7 +24,7 @@
 \ Token StateCorr   MaskcCorr
 \ 59797 61979       53717
 \
-\ Plan  ActionStep  PlanStep
+\ Plan  actstep     PlanStep
 \ 37379 61379       37171
 \
 \ Integer   SesNeed
@@ -37,8 +36,9 @@
 \ DefRegDefParts    DefRegCongParts
 \ 31973             53173
 \
-\ Changes
-\ 53171
+\ Changes   rule2
+\ 53171     47137
+
 
 \ Start a clean vocabulary.
 cr ." Starting vocabulary UES." cr
@@ -90,6 +90,7 @@ include samplelist.fs
 include rule.fs
 include rulelist.fs
 
+
 include actneed.fs
 include actneedlist.fs
 include sesneed.fs
@@ -100,8 +101,8 @@ include regioncorrlist.fs
 include path.fs
 include pathlist.fs
 
-include actionstep.fs
-include actionsteplist.fs
+include actstep.fs
+include actsteplist.fs
 
 include structinfo.fs
 include structinfolist.fs
@@ -174,7 +175,7 @@ include randompick_t.fs
 #1200 sample-mma-init
 #1300 token-mma-init
 #1200 square-mma-init
-#0200 actionstep-mma-init
+#0200 actstep-mma-init
 #1010 action-mma-init
 #1110 corner-mma-init
 #0100 maskcorr-mma-init
@@ -191,7 +192,7 @@ include randompick_t.fs
 #0050 defregcts-mma-init
 #0050 defregdefparts-mma-init
 #0050 defregcongparts-mma-init
-#0050 changes-mma-init
+#0500 changes-mma-init
 
 cr cr
 
@@ -211,7 +212,7 @@ list-new to structinfo-list-store
 ' noop  ' noop  ' rules-eq?     ' rule-from-string      ' rule-deallocate       ' .rule         s" Rule"        rule-mma        rule-struct-id          structinfo-new structinfo-list-store-push-end
 ' noop  ' noop  ' samples-eq?   ' sample-from-string    ' sample-deallocate     ' .sample       s" Sample"      sample-mma      sample-struct-id        structinfo-new structinfo-list-store-push-end
 ' noop  ' noop  ' noop          ' noop                  ' action-deallocate     ' .action       s" Action"      action-mma      action-struct-id        structinfo-new structinfo-list-store-push-end
-' noop  ' noop  ' noop          ' noop                  ' actionstep-deallocate ' .actionstep  s" ActionStep" actionstep-mma actionstep-struct-id   structinfo-new structinfo-list-store-push-end
+' noop  ' noop  ' noop          ' noop                  ' actstep-deallocate    ' .actstep      s" ActStep"     actstep-mma     actstep-struct-id       structinfo-new structinfo-list-store-push-end
 ' noop  ' noop  ' noop          ' noop                  ' planstep-deallocate   ' .planstep     s" PlanStep"    planstep-mma    planstep-struct-id      structinfo-new structinfo-list-store-push-end
 ' noop  ' noop  ' noop          ' noop                  ' plan-deallocate       ' .plan         s" Plan"        plan-mma        plan-struct-id          structinfo-new structinfo-list-store-push-end
 ' noop  ' noop  ' noop          ' noop                  ' path-deallocate       ' .path         s" Path"        path-mma        path-struct-id          structinfo-new structinfo-list-store-push-end

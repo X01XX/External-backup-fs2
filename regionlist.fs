@@ -50,24 +50,6 @@
     [ ' .region ] literal swap .list
 ;
 
-\ Push a region to a region-list.
-: region-list-push ( reg1 reg-lst0 -- )
-    \ Check args.
-    assert( tos is-region-list? )
-    assert( nos is-region? )
-
-    list-push-struct
-;
-
-\ Push a region to the end of a region-list.
-: region-list-push-end ( reg1 reg-lst0 -- )
-    \ Check args.
-    assert( tos is-region-list? )
-    assert( nos is-region? )
-
-    list-push-end-struct
-;
-
 \ Return a region-list from a string.
 : region-list-from-string ( c-addr u -- reg-lst t | f )
     list-from-string-xt execute                 \ lst t | f
@@ -174,7 +156,7 @@
     repeat
 
     \ Add region to list.                   \ reg1 reg-lst0
-    region-list-push
+    list-push-struct
     true
 ;
 
@@ -198,7 +180,7 @@
                                             \ reg1 reg-lst0
 
     \ Add region to list.                   \ reg1 reg-lst0
-    region-list-push
+    list-push-struct
     true
 ;
 
@@ -280,7 +262,7 @@
         else
             dup link-get-data       \ reg1 reg-lst0 ret-lst reg-lnk0 regx
             #2 pick                 \ reg1 reg-lst0 ret-lst reg-lnk0 regx ret-lst
-            region-list-push-end    \ reg1 reg-lst0 ret-lst reg-lnk0
+            list-push-end-struct    \ reg1 reg-lst0 ret-lst reg-lnk0
         then
     next-item
                                     \ reg1 reg-lst0 ret-lst
@@ -350,7 +332,7 @@
 
     foreach                     \ ret-lst reg-lnk0 regx
         #2 pick                 \ ret-lst reg-lnk0 regx lst-n
-        region-list-push-end    \ ret-lst reg-lnk0
+        list-push-end-struct    \ ret-lst reg-lnk0
     next-item
                                 \ ret-lst
 ;
@@ -427,7 +409,7 @@
         \ Get reg0 minus region list.
         swap                        \ ret-lst reg-lst0 reg-lnk0 reg-lst-tmp' reg0
         list-new                    \ ret-lst reg-lst0 reg-lnk0 reg-lst-tmp' reg0 regx-lst'
-        tuck region-list-push       \ ret-lst reg-lst0 reg-lnk0 reg-lst-tmp' regx-lst'
+        tuck list-push-struct       \ ret-lst reg-lst0 reg-lnk0 reg-lst-tmp' regx-lst'
         2dup                        \ ret-lst reg-lst0 reg-lnk0 reg-lst-tmp' regx-lst' reg-lst-tmp' regx-lst'
         region-list-subtract        \ ret-lst reg-lst0 reg-lnk0 reg-lst-tmp' regx-lst' regx-parts'
         swap region-list-deallocate \ ret-lst reg-lst0 reg-lnk0 reg-lst-tmp' regx-parts'
@@ -475,7 +457,7 @@
         \ Get regx minus region list.
         swap                        \ ret-lst reg-lst0 reg-lnk0 reg-lst-tmp' regx
         list-new                    \ ret-lst reg-lst0 reg-lnk0 reg-lst-tmp' regx regx-lst'
-        tuck region-list-push       \ ret-lst reg-lst0 reg-lnk0 reg-lst-tmp' regx-lst'
+        tuck list-push-struct       \ ret-lst reg-lst0 reg-lnk0 reg-lst-tmp' regx-lst'
         2dup                        \ ret-lst reg-lst0 reg-lnk0 reg-lst-tmp' regx-lst' reg-lst-tmp' regx-lst'
         region-list-subtract        \ ret-lst reg-lst0 reg-lnk0 reg-lst-tmp' regx-lst' regx-parts'
         swap region-list-deallocate \ ret-lst reg-lst0 reg-lnk0 reg-lst-tmp' regx-parts'
@@ -632,7 +614,7 @@
         if
             dup link-get-data       \ ret-lst sta1 reg-lnk0 regx
             #3 pick                 \ ret-lst sta1 reg-lnk0 regx ret-lst
-            region-list-push        \ ret-lst sta1 reg-lnk0
+            list-push-struct        \ ret-lst sta1 reg-lnk0
         then
     next-item
                                     \ ret-lst sta1
@@ -772,7 +754,7 @@
     repeat
 
     \ Store region in list.                 \ reg1 reg-lnk0
-    region-list-push
+    list-push-struct
     true
 ;
 
@@ -938,7 +920,7 @@
 
     foreach                 \  reg-lst0 reg-lnk1 regx
         #2 pick             \  reg-lst0 reg-lnk1 regx  reg-lst0
-        region-list-push    \  reg-lst0 reg-lnk1
+        list-push-struct    \  reg-lst0 reg-lnk1
     next-item
                             \  reg-lst0
     drop

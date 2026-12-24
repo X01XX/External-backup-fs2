@@ -204,3 +204,29 @@
 
     check-list-return
 ;
+
+\ Return forward steps from nos state to 3os state.
+: group-list-get-forward-steps ( to-sta2 from-sta1 grp-lst0 -- stp-lst t | f )
+    \ Check args.
+    assert( tos is-group-list? )
+    assert( nos is-state? )
+    assert( 3os is-state? )
+
+    \ Init return list.
+    list-new swap                   \ to-sta2 from-sta1 ret-lst' grp-lst0
+
+    foreach                         \ to-sta2 from-sta1 ret-lst' grp-lnk grp-x
+        #4 pick swap                \ to-sta2 from-sta1 ret-lst' grp-lnk to-sta2 grp-x
+        #4 pick swap                \ to-sta2 from-sta1 ret-lst' grp-lnk to-sta2 from-sta1 grp-x
+        group-get-forward-steps     \ to-sta2 from-sta1 ret-lst' grp-lnk, stp-lst' t | f
+        if
+            dup                     \ to-sta2 from-sta1 ret-lst' grp-lnk stp-lst' stp-lst'
+            #3 pick                 \ to-sta2 from-sta1 ret-lst' grp-lnk stp-lst' stp-lst' ret-lst'
+            list-append-struct      \ to-sta2 from-sta1 ret-lst' grp-lnk stp-lst'
+            actstep-list-deallocate \ to-sta2 from-sta1 ret-lst' grp-lnk
+        then
+    next-item
+                                    \ to-sta2 from-sta1 ret-lst'
+    nip nip
+    check-list-return
+;

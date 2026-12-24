@@ -65,6 +65,12 @@ statecorr-header-disp    cell+      constant statecorr-list-disp   \ State list 
 
 \ End accessors.
 
+\ Allocate a new statecorr, field values will be zero.
+: statecorr-allocate ( -- stac )
+    statecorr-struct-id statecorr-mma   \ id mma
+    struct-allocate                     \ stac
+;
+
 \ Create a statecorr from a state-list.
 : statecorr-new ( sta-lst0 -- stac )
     \ Check arg.
@@ -72,8 +78,7 @@ statecorr-header-disp    cell+      constant statecorr-list-disp   \ State list 
     assert( tos list-is-not-empty? )
 
     \ Allocate instance.
-    statecorr-struct-id statecorr-mma
-    struct-allocate                     \ sta-lst0 stac
+    statecorr-allocate                  \ sta-lst0 stac
 
     \ Store list.
     tuck                                \ stac sta-lst0 stac
