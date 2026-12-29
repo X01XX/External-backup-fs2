@@ -3626,13 +3626,12 @@ action-groups-disp              cell+   constant action-function-disp           
     then
 ;
 
-\ Return forward steps from nos state to 3os state.
-: action-get-forward-steps ( to-sta2 from-sta1 act0 -- stp-lst t | f )
+\ Return rulepath options with at least one needed change.
+: action-get-rulepath-options ( cngs1 act0 -- rp-lst t | f )
     \ Check args.
     assert( tos is-action? )
-    assert( nos is-state? )
-    assert( 3os is-state? )
+    assert( nos is-changes? )
 
-    action-get-groups               \ to-sta2 from-sta1 grp-lst
-    group-list-get-forward-steps    \ stp-lst t | f
+    action-get-groups               \ cngs1 grp-lst
+    group-list-get-rulepath-options \ rp-lst t | f
 ;

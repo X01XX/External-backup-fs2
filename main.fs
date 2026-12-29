@@ -36,7 +36,7 @@
 \ DefRegDefParts    DefRegCongParts
 \ 31973             53173
 \
-\ Changes   rule2
+\ Changes   RulePath
 \ 53171     47137
 
 
@@ -89,6 +89,8 @@ include sample.fs
 include samplelist.fs
 include rule.fs
 include rulelist.fs
+include rulepath.fs
+include rulepathlist.fs
 
 
 include actneed.fs
@@ -193,6 +195,7 @@ include randompick_t.fs
 #0050 defregdefparts-mma-init
 #0050 defregcongparts-mma-init
 #0500 changes-mma-init
+#0500 rulepath-mma-init
 
 cr cr
 
@@ -232,6 +235,7 @@ list-new to structinfo-list-store
 ' noop  ' noop  ' noop          ' noop                  ' defregdefparts-deallocate    ' .defregdefparts      s" DefRegDefParts"     defregdefparts-mma     defregdefparts-struct-id       structinfo-new structinfo-list-store-push-end
 ' noop  ' noop  ' noop          ' noop                  ' defregcongparts-deallocate    ' .defregcongparts      s" DefRegCongParts"     defregcongparts-mma     defregcongparts-struct-id       structinfo-new structinfo-list-store-push-end
 ' noop  ' noop  ' noop          ' changes-from-string   ' changes-deallocate    ' .changes      s" Changes"     changes-mma     changes-struct-id       structinfo-new structinfo-list-store-push-end
+' noop  ' noop  ' noop          ' noop                  ' rulepath-deallocate   ' .rulepath     s" RulePath"    rulepath-mma    rulepath-struct-id      structinfo-new structinfo-list-store-push-end
 
 : main
     \ Make valued-regioncorrs list.

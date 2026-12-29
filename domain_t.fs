@@ -49,8 +49,125 @@
     cr ." domain-test-add-action - Ok"
 ;
 
+: domain-test-find-plan-forward
+    \ Run function.
+    #4 domain-new                           \ dom
+
+    [ ' nip ] literal                       \ dom xt
+    over                                    \ dom xt dom
+    domain-add-action                       \ dom
+
+    [ ' nip ] literal                       \ dom xt
+    over                                    \ dom xt dom
+    domain-add-action                       \ dom
+
+    1 over domain-find-action               \ dom, act t | f
+    invert abort" act not found?"
+
+    \ Add action 1 groups.
+
+    \ Add 4->5
+    s" s0100->s0101" sample-from-string-a   \ dom act smpl
+    over action-add-sample drop             \ dom act
+
+    \ Add 8->9
+    s" s1000->s1001" sample-from-string-a   \ dom act smpl
+    over action-add-sample drop             \ dom act
+
+    \ Add 5->7
+    s" s0101->s0111" sample-from-string-a   \ dom act smpl
+    over action-add-sample drop             \ dom act
+
+    \ Add 9->B
+    s" s1001->s1011" sample-from-string-a   \ dom act smpl
+    over action-add-sample drop             \ dom act
+
+    \ Add 7->6
+    s" s0111->s0110" sample-from-string-a   \ dom act smpl
+    over action-add-sample drop             \ dom act
+
+    \ Add B->A
+    s" s1011->s1010" sample-from-string-a   \ dom act smpl
+    over action-add-sample drop             \ dom act
+
+    \ Add 6->0
+    s" s0110->s0000" sample-from-string-a   \ dom act smpl
+    over action-add-sample drop             \ dom act
+
+    \ Add A->8
+    s" s1010->s1000" sample-from-string-a   \ dom act smpl
+    over action-add-sample drop             \ dom act
+
+    drop                                    \ dom
+
+    \ Add action 2 groups.
+
+    #2 over domain-find-action              \ dom, act t | f
+    invert abort" act not found?"
+
+    \ Add 1->5
+    s" s0001->s0101" sample-from-string-a   \ dom act smpl
+    over action-add-sample drop             \ dom act
+
+    \ Add 2->6
+    s" s0010->s0110" sample-from-string-a   \ dom act smpl
+    over action-add-sample drop             \ dom act
+
+    \ Add 5->D
+    s" s0101->s1101" sample-from-string-a   \ dom act smpl
+    over action-add-sample drop             \ dom act
+
+    \ Add 6->E
+    s" s0110->s1110" sample-from-string-a   \ dom act smpl
+    over action-add-sample drop             \ dom act
+
+    \ Add D->9
+    s" s1101->s1001" sample-from-string-a   \ dom act smpl
+    over action-add-sample drop             \ dom act
+
+    \ Add E->A
+    s" s1110->s1010" sample-from-string-a   \ dom act smpl
+    over action-add-sample drop             \ dom act
+
+    \ Add 9->1
+    s" s1001->s0001" sample-from-string-a   \ dom act smpl
+    over action-add-sample drop             \ dom act
+
+    \ Add A->2
+    s" s1010->s0010" sample-from-string-a   \ dom act smpl
+    over action-add-sample drop             \ dom act
+
+    drop                                    \ dom
+
+    \ Display domain.
+    cr dup .domain cr
+
+    \ Run test.
+    s" r0111 s1000" string-to-stack-a       \ dom r7 s8
+    2dup #6                                 \ dom r7 s8 r7 s8 6
+    #5 pick                                 \ dom r7 s8 r7 s8 dom
+    domain-find-plan-forward                \ dom r7 s8, actstp-lst t | f
+    if
+        cr s" path: " #2 pick .struct-list-prefix cr
+        actstep-list-deallocate
+    else
+        cr ." no path" cr abort
+    then
+
+    \ Clean up.
+    state-deallocate
+    region-deallocate
+    domain-deallocate
+
+    \ Check for memory leaks.
+    check-project-deallocated
+
+    cr ." domain-test-find-plan-forward - Ok"
+;
+
 : domain-tests
     domain-test-new
     domain-test-add-action
+    domain-test-find-plan-forward
     cr
 ;

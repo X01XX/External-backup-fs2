@@ -103,28 +103,30 @@
     check-list-return
 ;
 
-\ Return forward steps from nos state to 3os state.
-: action-list-get-forward-steps ( to-sta2 from-sta1 act-lst0 -- stp-lst t | f )
+\ Return rulepath options with at least one needed change.
+: action-list-get-rulepath-options ( cngs1 act-lst0 -- stp-lst t | f )
     \ Check args.
     assert( tos is-action-list? )
-    assert( nos is-state? )
-    assert( 3os is-state? )
+    assert( nos is-changes? )
+    \ cr ." action-list-get-rulepath-options: start: cngs " over .changes cr
 
     \ Init return list.
-    list-new swap                   \ to-sta2 from-sta1 ret-lst' act-lst0
+    list-new swap                       \ cngs1 ret-lst' act-lst0
 
-    foreach                         \ to-sta2 from-sta1 ret-lst' act-lnk act-x
-        #4 pick swap                \ to-sta2 from-sta1 ret-lst' act-lnk to-sta2 act-x
-        #4 pick swap                \ to-sta2 from-sta1 ret-lst' act-lnk to-sta2 from-sta1 act-x
-        action-get-forward-steps    \ to-sta2 from-sta1 ret-lst' act-lnk, stp-lst' t | f
+    foreach                             \ cngs1 ret-lst' act-lnk act-x
+        #3 pick swap                    \ cngs1 ret-lst' act-lnk cngs1 act-x
+        action-get-rulepath-options     \ cngs1 ret-lst' act-lnk, rp-lst' t | f
         if
-            dup                     \ to-sta2 from-sta1 ret-lst' act-lnk stp-lst' stp-lst'
-            #3 pick                 \ to-sta2 from-sta1 ret-lst' act-lnk stp-lst' stp-lst' ret-lst'
-            list-append-struct      \ to-sta2 from-sta1 ret-lst' act-lnk stp-lst'
-            actstep-list-deallocate \ to-sta2 from-sta1 ret-lst' act-lnk
+            \ cr ." rp-lst: " dup .rulepath-list cr
+            dup                         \ cngs1 ret-lst' act-lnk rp-lst' rp-lst'
+            #3 pick                     \ cngs1 ret-lst' act-lnk rp-lst' rp-lst' ret-lst'
+            list-append-struct          \ cngs1 ret-lst' act-lnk rp-lst'
+            rulepath-list-deallocate    \ cngs1 ret-lst' act-lnk
+        else
+            \ cr ." no action options" cr
         then
     next-item
-                                    \ to-sta2 from-sta1 ret-lst'
-    nip nip
+                                        \ cngs1 ret-lst'
+    nip
     check-list-return
 ;

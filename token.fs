@@ -198,7 +198,7 @@ token-header-disp cell+ constant token-string-disp
     #2 <
     if
         \ Deallocate instance.
-        token-mma mma-deallocate2
+        token-mma mma-deallocate
     else
         struct-dec-use-count
     then

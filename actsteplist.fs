@@ -21,6 +21,14 @@
     is-actstep?             \ bool
 ;
 
+\ Print a actstep-list
+: .actstep-list ( actstp-lst0 -- )
+    \ Check arg.
+    assert( tos is-actstep-list? )
+
+    [ ' .actstep ] literal swap .list
+;
+
 \ Deallocate a actstep list.
 : actstep-list-deallocate ( actstp-lst0 -- )
     \ Check arg.
@@ -104,4 +112,14 @@
                                     \ g-sta3 f-sta2 ret-lst'
     nip nip                         \ ret-lst'
     check-list-return
+;
+
+\ Return the to-state of the last actstep, in a non-empty list.
+: actstep-list-end-state ( actstp0 -- sta )
+    \ Check arg.
+    assert( tos is-actstep-list? )
+    assert( tos list-is-not-empty? )
+
+    list-get-last-item      \ actstp
+    actstep-get-to          \ sta
 ;

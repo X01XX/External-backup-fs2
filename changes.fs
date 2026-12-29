@@ -98,6 +98,29 @@ changes-m01-disp    cell+   constant changes-m10-disp       \ 1->0 mask.
     _changes-set-m10        \ addr
 ;
 
+\ Create a changes instance, from a state to a region.
+: changes-new-state-to-region ( to-reg1 from-state0 -- cngs )
+    \ Check args.
+    assert( tos is-state? )
+    assert( nos is-region? )
+
+    \ Calc 1->0 mask.
+    over region-edge-0-mask     \ t-reg1 f-sta0 e0-msk'
+    dup #2 pick                 \ t-reg1 f-sta0 e0-msk' e0-msk' f-sta0
+    state-and-mask-to-mask      \ t-reg1 f-sta0 e0-msk' m10'
+    swap mask-deallocate        \ t-reg1 f-sta0 m10'
+
+    \ Calc 0->1 mask.
+    swap state-invert-to-mask   \ t-reg1 m10' s-zeros'
+    rot region-edge-1-mask      \ m10' s-zeros' r-ones'
+    2dup mask-and               \ m10' s-zeros' r-ones' m01'
+    swap mask-deallocate
+    swap mask-deallocate        \ m10' m01'
+
+    \ Return.
+    changes-new
+;
+
 \ Deallocate a changes.
 : changes-deallocate ( cngs0 -- )
     \ Check arg type, and double deallocation.
@@ -294,6 +317,7 @@ changes-m01-disp    cell+   constant changes-m10-disp       \ 1->0 mask.
     assert( tos is-changes? )
     assert( nos is-changes? )
 
+    \ Check intersection of m01.
     over changes-get-m01        \ cngs1 cngs0 1m01
     over changes-get-m01        \ cngs1 cngs0 1m01 0m01
     mask-and                    \ cngs1 cngs0 msk1'
@@ -305,11 +329,13 @@ changes-m01-disp    cell+   constant changes-m10-disp       \ 1->0 mask.
         exit
     then
 
+    \ Check intersection of m10.
     changes-get-m10             \ cngs1 0m10
     swap changes-get-m10        \ 0m10 1m10
     mask-and                    \ msk2'
     dup mask-is-zero?           \ msk2' bool
     swap mask-deallocate        \ bool
+    invert
 ;
 
 \ Return the intersection of two changes.
@@ -583,3 +609,32 @@ changes-m01-disp    cell+   constant changes-m10-disp       \ 1->0 mask.
     invert abort" changes-from-string failed."
 ;
 
+\ Return a copy of a changes instance.
+: changes-copy ( cngs0 -- cngs )
+    \ Check arg.
+    assert( tos is-changes? )
+
+    dup changes-get-m10     \ cngs m10
+    swap                    \ m10 cngs
+    changes-get-m01         \ m10 m01
+    changes-new
+;
+
+\ Return the union of two changes.
+: changes-union ( cngs1 cngs0 -- cngs )
+    \ Check args.
+    assert( tos is-changes? )
+    assert( nos is-changes? )
+
+    \ Calc the union of m10.
+    over changes-get-m10        \ cngs1 cngs0 m10-1
+    over changes-get-m10        \ cngs1 cngs0 m10-1 m10-0
+    mask-union                  \ cngs1 cngs0 m10'
+
+    \ Calc the union of m01.
+    rot changes-get-m01         \ cngs0 m10' m01-1
+    rot changes-get-m01         \ m10' m01-1 m01-0
+    mask-union                  \ m10' m01'
+
+    changes-new
+;

@@ -535,13 +535,268 @@ domain-all-bits-mask-disp   cell+   constant domain-ms-bit-mask-disp    \ A mask
     domain-take-sample              \
 ;
 
-\ Return a list of forward steps from nos to 3os.
-: domain-get-forward-steps ( to-sta2 from-sta1 dom0 -- stp-lst t | f )
+\ Return a list of rulepath options from nos state to 3os region.
+: domain-get-rulepath-options ( to-reg2 from-sta1 dom0 -- rp-lst t | f )
     assert( tos is-domain? )
     assert( nos is-state? )
-    assert( 3os is-state? )
-    assert( #2 pick #2 pick states-eq? invert )
+    assert( 3os is-region? )
+    assert( over #3 pick region-superset-of-state? invert )
+    \ cr ." domain-get-rulepath-options: start: " cr
 
-    domain-get-actions              \ to-sta2 from-sta1 act-lst
-    action-list-get-forward-steps   \ stp-lst t | f
+    #2 pick #2 pick                     \ t-reg2 f-sta1 dom0 t-reg2 f-sta1
+    changes-new-state-to-region         \ t-reg2 f-sta1 dom0 cngs'
+    dup                                 \ t-reg2 f-sta1 dom0 cngs' cngs'
+    #2 pick domain-get-actions          \ t-reg2 f-sta1 dom0 cngs' cngs' act-lst
+    action-list-get-rulepath-options    \ t-reg2 f-sta1 dom0 cngs', rp-lst t | f
+    if
+        \ cr ." rp list: " dup .rulepath-list cr
+        \ Check if the available options encompass all needed changes.
+        dup                             \ t-reg2 f-sta1 dom0 cngs' rp-lst' rp-lst'
+        rulepath-list-available-changes \ t-reg2 f-sta1 dom0 cngs' rp-lst' a-cngs'
+        \ cr ." av csgs: " dup .changes cr
+        #2 pick                         \ t-reg2 f-sta1 dom0 cngs' rp-lst' a-cngs' cngs'
+        \ cr ." nd csgs: " dup .changes cr
+        over changes-superset-of?       \ t-reg2 f-sta1 dom0 cngs' rp-lst' a-cngs' bool
+        swap changes-deallocate         \ t-reg2 f-sta1 dom0 cngs' rp-lst' bool
+        if
+            \ All needed changes are present.
+            swap changes-deallocate     \ t-reg2 f-sta1 dom0 rp-lst'
+            2nip nip                    \ rp-lst'
+            true
+            \ cr ." domain-get-rulepath-options: exit 1, true" cr
+        else
+            \ All needed changes are NOT present.
+            rulepath-list-deallocate    \ t-reg2 f-sta1 dom0 cngs'
+            changes-deallocate
+            2drop drop
+            false
+            \ cr ." domain-get-rulepath-options: exit 2, false" cr
+        then
+    else
+        changes-deallocate              \ t-reg2 f-sta1 dom0
+        2drop drop
+        false
+        \ cr ." domain-get-rulepath-options: exit 3, false" cr
+    then
 ;
+
+\ Return an actstep list from a state to a region.
+\ The maximum-steps value will be decremented to zero, to avoid infinite loops.
+: domain-find-plan-forward ( to-region2 from-state1 maximum-number-steps dom0 -- actstep-list t | f )
+    \ Check args.
+    assert( tos is-domain? )
+    assert( 3os is-state? )
+    assert( 4os is-region? )
+    assert( #2 pick #4 pick region-superset-of-state? invert )
+    cr
+    ." domain-find-plan-forward: start: "
+    ." Domain: " dup domain-get-inst-id dec.
+    space ." from: " #2 pick .state
+    space ." to: " #3 pick .region
+    space ." max steps: " over dec.
+    cr
+
+    \ Change arg order, because maximum-number-steps (mns) and from-state1 will need to change.
+                                                \ t-reg2 f-sta1 mns dom0
+    -rot                                        \ t-reg2 dom f-sta1 mns
+    swap                                        \ t-reg2 dom mns f-sta1
+
+    \ Init return list.
+    list-new -rot                               \ t-reg2 dom ret-lst' mns f-sta1
+
+    \ Top loop.
+    begin
+                                                \ t-reg2 dom ret-lst' mns f-sta1
+
+        \ Check maximum number steps. Recursion will result in multiple steps in one cycle, so mns may be LE 0.
+        over 1 <                                \ t-reg2 dom ret-lst' mns f-sta bool
+        if
+            \ Failed, clean up, return.
+            2drop                               \ t-reg2 dom ret-lst'
+            actstep-list-deallocate             \ t-reg2 dom
+            2drop
+            \ cr ." domain-find-plan-forward: exit 1, false" cr
+            false
+            exit
+        then
+
+        \ Get rulepath options.                 \ t-reg2 dom ret-lst' mns f-sta
+        #4 pick over #5 pick                    \ t-reg2 dom ret-lst' mns f-sta t-reg2 f-sta dom0
+        domain-get-rulepath-options             \ t-reg2 dom ret-lst' mns f-sta, rp-opts' t | f
+        ifnot
+            \ Failed, clean up, return.
+            state-deallocate                    \ t-reg2 dom ret-lst' mns
+            drop                                \ t-reg2 dom ret-lst'
+            actstep-list-deallocate             \ t-reg2 dom
+            2drop
+            false
+            \ cr ." domain-find-plan-forward: exit 2, false" cr
+            exit
+        then
+
+        \ cr ." rulepath options: " dup .rulepath-list cr
+
+        \ Check if a single rulepath converts the current state to the goal state.
+                                            \ t-reg2 dom ret-lst' mns f-sta rp-opts'
+        #5 pick #2 pick #2 pick             \ t-reg2 dom ret-lst' mns f-sta rp-opts' t-reg2 f-sta rp-opts'
+        rulepath-list-any-one-rule          \ t-reg2 dom ret-lst' mns f-sta rp-opts', rp t | f
+        if
+                                            \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp
+            \ cr ." One rulepath found: " dup .rulepath cr
+
+            \ Apply rule to from-state.
+                                            \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp
+            #2 pick                         \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp f-sta
+            over rulepath-get-rule          \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp f-sta rul
+            rule-apply-to-state             \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp, t-sta' t | f
+            invert abort" rule apply failed?"
+
+            \ Make actstep.
+                                            \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp t-sta'
+            #3 pick                         \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp t-sta' f-sta
+            state-copy                      \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp t-sta' f-sta'
+            rot rulepath-get-act-inst-id    \ t-reg2 dom ret-lst' mns f-sta rp-opts' t-sta' f-sta' act-id
+            #7 pick domain-get-inst-id      \ t-reg2 dom ret-lst' mns f-sta rp-opts' t-sta' f-sta' act-id dom-id
+            actstep-new                     \ t-reg2 dom ret-lst' mns f-sta rp-opts' actstp'
+
+            \ Save actstep in return list.
+            #4 pick list-push-end-struct    \ t-reg2 dom ret-lst' mns f-sta rp-opts'
+
+            \ Clean up.
+            rulepath-list-deallocate        \ t-reg2 dom ret-lst' mns f-sta
+            2drop                           \ t-reg2 dom ret-lst'
+            nip nip                         \ ret-lst'
+
+            \ Return.
+            true
+            exit
+        then
+
+        \ cr ." no single rule" cr
+
+        \ Randomly pick a rulepath.
+                                            \ t-reg2 dom ret-lst' mns f-sta rp-opts'
+        dup list-get-length                 \ t-reg2 dom ret-lst' mns f-sta rp-opts' len
+        random                              \ t-reg2 dom ret-lst' mns f-sta rp-opts' inx
+        over list-get-item                  \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp
+
+        \ Check if the from state is within the rulepath initial region.
+        #2 pick over                                \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp f-sta rp
+        rulepath-initial-region-superset-of-state?  \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp bool
+        if
+            \ Apply rule to from-state.
+                                            \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp
+            #2 pick                         \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp f-sta
+            over rulepath-get-rule          \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp f-sta rul
+            rule-apply-to-state             \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp, t-sta' t | f
+            invert abort" rule apply failed?"
+
+            \ Make an actstep.
+                                            \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp t-sta'
+            tuck                            \ t-reg2 dom ret-lst' mns f-sta rp-opts' t-sta' rp t-sta'
+            #4 pick                         \ t-reg2 dom ret-lst' mns f-sta rp-opts' t-sta' rp t-sta' f-sta
+            state-copy                      \ t-reg2 dom ret-lst' mns f-sta rp-opts' t-sta' rp t-sta' f-sta'
+            rot rulepath-get-act-inst-id    \ t-reg2 dom ret-lst' mns f-sta rp-opts' t-sta' t-sta' f-sta' act-id
+            #8 pick domain-get-inst-id      \ t-reg2 dom ret-lst' mns f-sta rp-opts' t-sta' t-sta' f-sta' act-id dom-id
+            actstep-new                     \ t-reg2 dom ret-lst' mns f-sta rp-opts' t-sta actstp'
+
+            \ Save actstep in return list.
+            #5 pick list-push-end-struct    \ t-reg2 dom ret-lst' mns f-sta rp-opts' t-sta
+
+            \ Prep for next cycle.
+            swap rulepath-list-deallocate   \ t-reg2 dom ret-lst' mns f-sta t-sta
+
+            \ Replace from state.
+            nip                             \ t-reg2 dom ret-lst' mns t-sta
+
+            \ Decrease mns.
+            swap 1 - swap
+        else
+            \ Get an actstep list to go from the current from-state to the initial
+            \ region of the chosen rulepath, then use that rulepath.
+                                            \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp
+            dup rulepath-get-rule           \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp rp-rule
+            rule-calc-initial-region dup    \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp rp-in' rp-in'
+            cr ." domain-find-plan-forward: recurse from " #4 pick .state space ." to " dup .region cr
+            #4 pick                         \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp rp-in' rp-in' f-sta
+            #6 pick                         \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp rp-in' rp-in' f-sta mns
+            #9 pick                         \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp rp-in' rp-in' f-sta mns dom
+            recurse                         \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp rp-in', actstp-lst' t | f
+            ifnot
+                \ Failed, clean up, return.
+                                            \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp rp-in'
+                region-deallocate drop      \ t-reg2 dom ret-lst' mns f-sta rp-opts'
+                rulepath-list-deallocate    \ t-reg2 dom ret-lst' mns f-sta
+                2drop                       \ t-reg2 dom ret-lst'
+                actstep-list-deallocate     \ t-reg2 dom
+                2drop
+                false
+                \ cr ." domain-find-plan-forward: exit 3, false" cr
+                exit
+            then
+            \ cr ." domain-find-plan-forward: recursion path found: " dup .actstep-list cr
+
+                                            \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp rp-in' actstp-lst'
+            swap region-deallocate          \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp actstp-lst'
+
+            \ Save list length and end state.
+            dup list-get-length swap        \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp len actstp-lst'
+            dup actstep-list-end-state swap \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp len e-sta actstp-lst'
+
+            \ Add new-steps to return list.
+            dup                             \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp len e-sta actstp-lst' actstp-lst'
+            #8 pick list-append-struct      \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp len e-sta actstp-lst'
+            actstep-list-deallocate         \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp len e-sta
+
+            \ Get next state from the rulepath just navigated to.
+            #2 pick rulepath-get-rule       \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp len e-sta rp-rul
+            over swap                       \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp len e-sta e-sta rp-rul
+            rule-apply-to-state             \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp len e-sta, nxt-sta t | f
+            invert abort" rule apply failed?"
+
+            \ Make a new actstep.
+            tuck swap                       \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp len nxt-sta nxt-sta e-sta
+            #4 pick                         \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp len nxt-sta nxt-sta e-sta rp
+            rulepath-get-act-inst-id        \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp len nxt-sta nxt-sta e-sta act-id
+            #10 pick                        \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp len nxt-sta nxt-sta e-sta act-id dom
+            domain-get-inst-id              \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp len nxt-sta nxt-sta e-sta act-id dom-id
+            actstep-new                     \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp len nxt-sta actstp
+
+            cr ." domain-find-plan-forward: adding step after recurison: " dup .actstep cr
+
+            \ Store actstep.
+            #7 pick                         \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp len nxt-sta actstp ret-lst'
+            list-push-end-struct            \ t-reg2 dom ret-lst' mns f-sta rp-opts' rp len nxt-sta
+
+            \ Clean up.
+            rot drop                        \ t-reg2 dom ret-lst' mns f-sta rp-opts' len nxt-sta
+            rot rulepath-list-deallocate    \ t-reg2 dom ret-lst' mns f-sta len nxt-sta
+
+            \ Check if f-sta is a subset of t-reg2.
+            dup                             \ t-reg2 dom ret-lst' mns f-sta len nxt-sta nxt-sta
+            #7 pick                         \ t-reg2 dom ret-lst' mns f-sta len nxt-sta nxt-sta t-reg2
+            region-superset-of-state?       \ t-reg2 dom ret-lst' mns f-sta len nxt-sta bool
+            if
+                \ Success, clean up, return.
+                2drop 2drop                 \ t-reg2 dom ret-lst'
+                nip nip                     \ ret-lst'
+                true
+                \ cr ." domain-find-plan-forward: returning: " over .actstep-list cr
+                exit
+            then
+
+            \ Replace previous from state with actstep-list end state.
+                                            \ t-reg2 dom ret-lst' mns f-sta len nxt-sta
+            rot drop swap                   \ t-reg2 dom ret-lst' mns nxt-sta len
+
+            \ Decrease mns. Subtract the number of steps returned from recursion, the rulepath that caused the recursion.
+            rot swap                        \ t-reg2 dom ret-lst' nxt-sta mns len
+            - 1 -                           \ t-reg2 dom ret-lst' nxt-sta mns-
+            \ cr ." domain-find-plan-forward: msn changed to: " dup dec. cr
+            swap                            \ t-reg2 dom ret-lst' mns- nxt-sta
+        then
+
+    \ loop to get next step.
+    again
+;
+

@@ -1319,3 +1319,28 @@ rule-m11-disp       cell+   constant rule-changes-disp  \ A changes instance, co
         true
     then
 ;
+
+\ Return true if a rule initial region is superset
+\ a given state.
+: rule-initial-region-superset-of-state? ( state1 rule0 -- bool )
+    \ Check args.
+    assert( tos is-rule? )
+    assert( nos is-state? )
+
+    rule-calc-initial-region        \ sta1 reg'
+    tuck region-superset-of-state?  \ reg' bool
+    swap region-deallocate          \ bool
+;
+
+\ Return true if a rule result region is superset
+\ a given state.
+: rule-result-region-superset-of-state? ( state1 rule0 -- bool )
+    \ Check args.
+    assert( tos is-rule? )
+    assert( nos is-state? )
+
+    rule-calc-result-region         \ sta1 reg'
+    tuck region-superset-of-state?  \ reg' bool
+    swap region-deallocate          \ bool
+;
+

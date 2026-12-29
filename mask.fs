@@ -597,3 +597,18 @@ mask-header-disp cell+  constant mask-number-disp
     mask-list-deallocate-xt execute
 ;
 
+\ Return the unios of two masks.
+: mask-union ( msk1 msk0 -- msk )
+    \ Check args.
+    assert( tos is-mask? )
+    assert( nos is-mask? )
+    assert( 2dup masks-same-num-bits? )
+
+    over mask-get-number    \ msk1 msk0 num1
+    swap mask-get-number    \ msk1 num1 num0
+    or                      \ msk1 num
+    swap                    \ num msk1
+    mask-get-num-bits       \ num nb
+    mask-new                \ msk
+;
+

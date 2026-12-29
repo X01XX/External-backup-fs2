@@ -241,7 +241,7 @@ region-state-0-disp cell+   constant region-state-1-disp  \ Second state.
         \ Deallocate instance.
         dup region-get-state-0 state-deallocate
         dup region-get-state-1 state-deallocate
-        region-mma mma-deallocate2
+        region-mma mma-deallocate
     else
         struct-dec-use-count
     then

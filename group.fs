@@ -899,200 +899,55 @@ group-squares-disp  cell+   constant group-rules-disp       \ A rule-list.
     then
 ;
 
-\ Return an actstep if a rule can produce at least one bit change
-\ from the 3os state toward the nos state.
-\ Allow a step where the from-state needs to be changed to reach the rule
-\ initial region.
-: _group-get-forward-steps2 ( rule3 to-sta2 from-sta1 grp0 -- actstp t | f)
+\ Return a rulepath list if a group's rules contain a needed change.
+: group-get-rulepath-options ( cngs1 grp0 -- actstp-lst t | f )
     \ Check args.
     assert( tos is-group? )
-    assert( nos is-state? )
-    assert( 3os is-state? )
-    assert( 4os is-rule? )
-
-    \ Check if from-state intersects the rule initial region.
-    #3 pick rule-calc-initial-region    \ rul3 t-sta2 f-sta1 grp0 i-reg'
-    #2 pick                             \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1
-    over                                \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1 i-reg'
-    region-superset-of-state?           \ rul3 t-sta2 f-sta1 grp0 i-reg' bool
-
-    \ Set up from-state or translated from-state.
-    if
-        region-deallocate               \ rul3 t-sta2 f-sta1 grp0
-        over state-copy                 \ rul3 t-sta2 f-sta1 grp0 f-sta1'
-    else
-        \ Translate from-state to rule initial region, with fewest changes.
-        dup                             \ rul3 t-sta2 f-sta1 grp0 i-reg' i-reg'
-        #3 pick                         \ rul3 t-sta2 f-sta1 grp0 i-reg' i-reg' f-sta1
-        state-translate-to-region       \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1'
-
-        \ Check if going to the rule initial region requires a needed change.
-        dup #4 pick                     \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1' f-sta1' f-sta1
-        changes-new-state-to-state      \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1' cngs'
-        dup                             \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1' cngs' cngs'
-        #6 pick                         \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1' cngs' cngs' t-sta2
-        changes-intersect?              \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1' cngs' bool
-        swap changes-deallocate         \ rul3 t-sta2 f-sta1 grp0 i-reg' f-sta1' bool
-        if
-            \ Step with a needed change must be done before this rule is used, so skip it for now.
-            state-deallocate            \ rul3 t-sta2 f-sta1 grp0 i-reg'
-            region-deallocate           \ rul3 t-sta2 f-sta1 grp0
-            2drop 2drop
-            false
-            exit
-        then
-
-        swap region-deallocate          \ rul3 t-sta2 f-sta1 grp0 f-sta1'
-
-        \ Check from state.
-        #3 pick #3 pick #2 pick         \ rul3 t-sta2 f-sta1 grp0 f-sta1' t-sta2 f-sta1 f-sta1'
-        state-between?                  \ rul3 t-sta2 f-sta1 grp0 f-sta1' bool
-        ifnot
-            state-deallocate
-            2drop 2drop
-            false
-            exit
-        then
-    then
-                                        \ rul3 t-sta2 f-sta1 grp0 f-sta1'
-
-
-    \ Apply the rule to the from-state, to get the result state.
-    dup                                 \ rul3 t-sta2 f-sta1 grp0 f-sta1' f-sta1'
-    #5 pick                             \ rul3 t-sta2 f-sta1 grp0 f-sta1' f-sta1' rul3
-    rule-apply-to-state                 \ rul3 t-sta2 f-sta1 grp0 f-sta1', r-sta' t | f
-    invert abort" apply rule failed?"
-
-    \ Check to state ne from state.
-    dup                                 \ rul3 t-sta2 f-sta1 grp0 f-sta1' r-sta' r-sta'
-    #2 pick                             \ rul3 t-sta2 f-sta1 grp0 f-sta1' r-sta' r-sta' f-sta1'
-    states-eq?                          \ rul3 t-sta2 f-sta1 grp0 f-sta1' r-sta' bool
-    if
-        state-deallocate
-        state-deallocate
-        2drop 2drop
-        false
-        exit
-    then
-
-    \ Check state between from-sta1' and to-sta2.
-    over                                \ rul3 t-sta2 f-sta1 grp0 f-sta1' r-sta' f-sta1'
-    #5 pick                             \ rul3 t-sta2 f-sta1 grp0 f-sta1' r-sta' f-sta1' t-sta2
-    #2 pick                             \ rul3 t-sta2 f-sta1 grp0 f-sta1' r-sta' f-sta1' t-sta2 r-sta'
-    state-between?                      \ rul3 t-sta2 f-sta1 grp0 f-sta1' r-sta'
-    ifnot
-        state-deallocate
-        state-deallocate
-        2drop 2drop
-        false
-        exit
-    then
-
-    \ Make an actstep.
-    swap                                \ rul3 t-sta2 f-sta1 grp0 r-sta' f-sta1'
-    #2 pick group-get-inst-ids          \ rul3 t-sta2 f-sta1 grp0 r-sta' f-sta1' act-id dom-id
-    actstep-new                         \ rul3 t-sta2 f-sta1 grp0 actstp
-
-    \ Return.
-    2nip                                \ rul3 grp0 actstp
-    nip nip                             \ actstp
-
-    true
-;
-
-\ Return actstep list if a group's rules can be used on a state,
-\ to produce at least one wanted bit change, between a from-state
-\ and a to-state.
-: group-get-forward-steps ( to-sta2 from-sta1 grp0 -- actstp-lst t | f )
-    \ Check args.
-    assert( tos is-group? )
-    assert( nos is-state? )
-    assert( 3os is-state? )
-    \ cr ." group-get-wanted-change-steps: " over .state space dup .group cr
+    assert( nos is-changes? )
+    \ cr ." group-get-rulepath-options: group: " dup group-get-region .region space over .changes space dup .group cr
 
     \ Check pn value.
-    dup group-get-pn                    \ t-sta2 f-sta1 grp0 pn
-    0= if
-        2drop drop
+    dup group-get-pn                    \ cngs1 grp0 pn
+    \ cr ." group pn: " dup dec. cr
+    #3 = if
+        2drop
         false
+        \ cr ." group-get-rulepath-options: exit 1, false" cr
         exit
     then
 
     \ Process group rules.
-    dup group-get-rules                 \ t-sta2 f-sta1 grp0 rul-lst
-    dup list-get-length                 \ t-sta2 f-sta1 grp0 rul-lst len
+    dup group-get-rules                 \ cngs1 grp0 rul-lst
+    dup list-get-length                 \ cngs1 grp0 rul-lst len
 
-    1 =                                 \ t-sta2 f-sta1 grp0 rul-lst bool
+    1 =                                 \ cngs1 grp0 rul-lst bool
     if
         \ Handle single-result rule.
-        list-get-first-item             \ t-sta2 f-sta1 grp0 rul0
-        #3 pick #3 pick #3 pick         \ t-sta2 f-sta1 grp0 rul0 t-sta2 f-sta1 grp0
-        _group-get-forward-steps2       \ t-sta2 f-sta1 grp0, actstp t | f
+        list-get-first-item             \ cngs1 grp0 rul0
+
+        \ Check if needed changes are in the rule.
+        dup rule-get-changes            \ cngs1 grp0 rul0 r-cngs
+        #3 pick                         \ cngs1 grp0 rul0 r-cngs cngs1
+        changes-intersect?              \ cngs1 grp0 rul0 bool
         if
-            list-new tuck               \ t-sta2 f-sta1 grp0 ret-lst actstp ret-lst
-            list-push-struct            \ t-sta2 f-sta1 grp0 ret-lst
-            2nip                        \ grp0 ret-lst
-            nip
+            over group-get-act-inst-id  \ cngs1 grp0 rul0 act-id
+            rulepath-new                \ cngs1 grp0 rp
+            list-new tuck               \ cngs1 grp0 ret-lst rp ret-lst
+            list-push-struct            \ cngs1 grp0 ret-lst
+            nip nip                     \ ret-lst
             true
-            exit
+            \ cr ." group-get-rulepath-options: exit true" cr
         else
             2drop drop
             false
+            \ cr ." group-get-rulepath-options: exit 2 false" cr
             exit
         then
-    then
-
-    \ Must be two rules.
-
-    \ Init return list.
-    list-new                            \ t-sta2 f-sta1 grp0 rul-lst ret-lst'
-
-    \ If rule0 changes, and rule1 does not.
-    if
         exit
     then
 
-    \ If rule1 changes, and rule 0 does not.
-    if
-        exit
-    then
-
-    \ Calc new f-sta1, if needed.
-
-    \ Calc rule0 result, check if it is within f-sta1' and t-fsa.
-
-    \ Calc rule1 result, check if it is within f-sta1' and t-fsa.
-
-    \ Make two actsteps.
-
-
-    exit
-    \ eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
-
-    \ Check the first rule.
-    over list-get-first-item            \ t-sta2 f-sta1 grp0 rul-lst ret-lst' rul0
-    #5 pick #5 pick #5 pick             \ t-sta2 f-sta1 grp0 rul-lst ret-lst' rul0 t-sta2 f-sta1 grp0
-    _group-get-forward-steps2           \ t-sta2 f-sta1 grp0 rul-lst ret-lst', actstp t | f
-    if
-        \ Check the second rule.
-        over list-get-second-item           \ t-sta2 f-sta1 grp0 rul-lst ret-lst' rul1
-        #5 pick #5 pick #5 pick             \ t-sta2 f-sta1 grp0 rul-lst ret-lst' rul1 t-sta2 f-sta1 grp0
-        _group-get-forward-steps2           \ t-sta2 f-sta1 grp0 rul-lst ret-lst', actstp t | f
-        if
-        \ Get and set the alternate result.
-        #4 pick                         \ t-sta2 f-sta1 grp0 rul-lst ret-lst' actstp f-sta1
-        #3 pick list-get-first-item     \ t-sta2 f-sta1 grp0 rul-lst ret-lst' actstp f-sta1 rul0
-        rule-apply-to-state-extended    \ t-sta2 f-sta1 grp0 rul-lst ret-lst' actstp, r-sta0 t | f
-        invert abort" rule failed?"
-        over actstep-set-alt-to         \ t-sta2 f-sta1 grp0 rul-lst ret-lst' actstp
-
-        \ Save step to return list.
-        over list-push-struct           \ t-sta2 f-sta1 grp0 rul-lst ret-lst'
-        then
-    then
-
-    \ Return.
-    2nip                                \ t-sta2 rul-lst ret-lst'
-    nip nip                             \ ret-lst'
-    check-list-return
+    \ Must be two rules. TODO
+    2drop drop
+    false
+    \ cr ." group-get-rulepath-options: exit 2, false" cr
 ;
