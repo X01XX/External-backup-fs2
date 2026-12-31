@@ -202,6 +202,34 @@
     cr ." rule-test-within-region - Ok"
 ;
 
+: rule-test-apply-from-state
+    s" 01-XX-10-XX- s1100 X1/X1/X0/X0/" string-to-stack-a   \ cngs sta rul
+    cr ." Changes wanted: " #2 pick .changes
+    cr ." Rule:           " dup .rule
+    cr ." Result state:   " over .state
+
+    #2 pick #2 pick #2 pick
+    rule-apply-from-state           \ cngs sta rul, i-sta t | f
+    invert abort" apply failed"
+
+    cr ." Initial state:  " dup .state cr
+    s" s0110" state-from-string-a   \ cngs sta rul i-sta t-sta
+    2dup states-eq?                 \ cngs sta rul i-sta t-sta bool
+    invert abort" states ne?"
+
+    \ Deallocate.
+    state-deallocate                \ cngs sta rul i-sta
+    state-deallocate                \ cngs sta rul
+    rule-deallocate
+    state-deallocate
+    changes-deallocate
+
+    \ Check for memory leaks.
+    check-project-deallocated
+
+    cr ." rule-test-apply-from-state - Ok"
+;
+
 : rule-tests
     rule-test-union
     rule-test-intersection

@@ -1344,3 +1344,108 @@ rule-m11-disp       cell+   constant rule-changes-disp  \ A changes instance, co
     swap region-deallocate          \ bool
 ;
 
+\ Return the initial state from applying a state to a rule, backwards.
+\ Bit positions that are X->0, or X->1, are a problem.
+\ If the corresponding change is needed, the change should be selected.
+\ If the corresponding change is not needed, the non-change should be selected.
+: rule-apply-from-state ( cngs2 sta1 rul0 -- sta t | f )
+    \ Check args.
+    assert( tos is-rule? )
+    assert( nos is-state? )
+    assert( 3os is-changes? )
+    \ cr ." rule-apply-from-state: " over .state space dup .rule cr
+
+    \ Check if rule can apply.
+    over                            \ cngs2 sta1 rul0 sta1
+    over rule-calc-result-region    \ cngs2 sta1 rul0 sta1 reg'
+    \ cr ." rule result region: " dup .region cr
+    tuck region-superset-of-state?  \ cngs2 sta1 rul0 reg' bool
+    swap region-deallocate          \ cngs2 sta1 rul0 bool
+    ifnot
+        2drop drop
+        false
+        \ cr ." rule-apply-from-state: exit 1" cr
+        exit
+    then
+
+    \ Get rule initial region X mask.
+    dup rule-calc-initial-region    \ cngs2 sta1 rul0 i-reg'
+    dup region-x-mask               \ cngs2 sta1 rul0 i-reg' x-msk'
+    swap region-deallocate          \ cngs2 sta1 rul0 x-msk'
+
+    \ Calc rule X->1 mask.
+    over rule-calc-result-region    \ cngs2 sta1 rul0 x-msk' rslt-reg'
+    dup region-edge-1-mask          \ cngs2 sta1 rul0 x-msk' rslt-reg' e1-msk'
+    dup                             \ cngs2 sta1 rul0 x-msk' rslt-reg' e1-msk' e1-msk'
+    #3 pick                         \ cngs2 sta1 rul0 x-msk' rslt-reg' e1-msk' e1-msk' x-msk'
+    mask-and                        \ cngs2 sta1 rul0 x-msk' rslt-reg' e1-msk' rx1-msk'
+    swap mask-deallocate            \ cngs2 sta1 rul0 x-msk' rslt-reg' rx1-msk'
+    -rot                            \ cngs2 sta1 rul0 rx1-msk' x-msk' rslt-reg'
+
+    \ Calc rule X->0 mask.
+    dup region-edge-0-mask          \ cngs2 sta1 rul0 rx1-msk' x-msk' rslt-reg' e0-msk'
+    swap region-deallocate          \ cngs2 sta1 rul0 rx1-msk' x-msk' e0-msk'
+    2dup mask-and                   \ cngs2 sta1 rul0 rx1-msk' x-msk' e0-msk' rx0-msk'
+    swap mask-deallocate            \ cngs2 sta1 rul0 rx1-msk' x-msk' rx0-msk'
+    swap mask-deallocate            \ cngs2 sta1 rul0 rx1-msk' rx0-msk'
+
+    #4 pick                         \ cngs2 sta1 rul0 rx1-msk' rx0-msk' cngs2
+    changes-get-m01                 \ cngs2 sta1 rul0 rx1-msk' rx0-msk' c-m01
+    \ cr ." c-m01:  " dup .mask
+
+    \ Calc X->1 change not wanted.
+    mask-invert                     \ cngs2 sta1 rul0 rx1-msk' rx0-msk' ~c-m01'
+    #2 pick                         \ cngs2 sta1 rul0 rx1-msk' rx0-msk' ~c-m01' rx1-msk'
+    over mask-and                   \ cngs2 sta1 rul0 rx1-msk' rx0-msk' ~c-m01' 01nw-msk'
+    swap mask-deallocate            \ cngs2 sta1 rul0 rx1-msk' rx0-msk' 01nw-msk'
+
+    \ Calc 01 ok.
+    dup mask-invert                 \ cngs2 sta1 rul0 rx1-msk' rx0-msk' 01nw-msk' 01ok-msk'
+    swap mask-deallocate            \ cngs2 sta1 rul0 rx1-msk' rx0-msk' 01ok-msk'
+    rot mask-deallocate             \ cngs2 sta1 rul0 rx0-msk' 01ok-msk'
+    swap                            \ cngs2 sta1 rul0 01ok-msk' rx0-msk'
+
+    \ Calc X->0 change not wanted.
+    #4 pick changes-get-m10         \ cngs2 sta1 rul0 01ok-msk' rx0-msk' c-m10
+    mask-invert                     \ cngs2 sta1 rul0 01ok-msk' rx0-msk' ~c-m10'
+    2dup mask-and                   \ cngs2 sta1 rul0 01ok-msk' rx0-msk' ~c-m10' 10nw-msk'
+    swap mask-deallocate            \ cngs2 sta1 rul0 01ok-msk' rx0-msk' 10nw-msk'
+    swap mask-deallocate            \ cngs2 sta1 rul0 01ok-msk' 10nw-msk'
+
+    \ Calc 10 ok.
+    dup mask-invert                 \ cngs2 sta1 rul0 01ok-msk' 10nw-msk' 10ok-msk'
+    swap mask-deallocate            \ cngs2 sta1 rul0 01ok-msk' 10ok-msk'
+
+    \ Calc m10 change state mask.
+    #2 pick rule-get-m10            \ cngs2 sta1 rul0 01ok-msk' 10ok-msk' r-m10
+    #4 pick                         \ cngs2 sta1 rul0 01ok-msk' 10ok-msk' r-m10 sta1
+    state-invert-to-mask            \ cngs2 sta1 rul0 01ok-msk' 10ok-msk' r-m10 ~sta1-msk
+    tuck mask-and                   \ cngs2 sta1 rul0 01ok-msk' 10ok-msk' ~sta1-msk rm10'
+    swap mask-deallocate            \ cngs2 sta1 rul0 01ok-msk' 10ok-msk' rm10'
+    2dup mask-and                   \ cngs2 sta1 rul0 01ok-msk' 10ok-msk' r-m10' stcg10-msk'
+    swap mask-deallocate            \ cngs2 sta1 rul0 01ok-msk' 10ok-msk' stcg10-msk'
+    swap mask-deallocate            \ cngs2 sta1 rul0 01ok-msk' stcg10-msk'
+
+    \ Calc m01 change state mask.
+    swap                            \ cngs2 sta1 rul0 stcg10-msk' 01ok-msk'
+    #2 pick rule-get-m01            \ cngs2 sta1 rul0 stcg10-msk' 01ok-msk' r-m01
+    #4 pick                         \ cngs2 sta1 rul0 stcg10-msk' 01ok-msk' r-m01 sta1
+    state-and-mask-to-mask          \ cngs2 sta1 rul0 stcg10-msk' 01ok-msk' r-m01'
+    2dup mask-and                   \ cngs2 sta1 rul0 stcg10-msk' 01ok-msk' r-m01' stcg01-msk'
+    swap mask-deallocate            \ cngs2 sta1 rul0 stcg10-msk' 01ok-msk' stcg01-msk'
+    swap mask-deallocate            \ cngs2 sta1 rul0 stcg10-msk' stcg01-msk'
+
+    \ Calculate change state mask.
+    2dup mask-or                    \ cngs2 sta1 rul0 stcg10-msk' stcg01-msk' cng-msk'
+    swap mask-deallocate            \ cngs2 sta1 rul0 stcg10-msk' cng-msk'
+    swap mask-deallocate            \ cngs2 sta1 rul0 cng-msk'
+
+    \ Change the state.
+    dup #3 pick                     \ cngs2 sta1 rul0 cng-msk' cng-msk' sta1
+    state-xor-mask                  \ cngs2 sta1 rul0 cng-msk' sta1'
+    swap mask-deallocate            \ cngs2 sta1 rul0 sta1'
+
+    2nip nip                        \ sta1'
+    true
+;
+

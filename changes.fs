@@ -227,6 +227,32 @@ changes-m01-disp    cell+   constant changes-m10-disp       \ 1->0 mask.
     2drop
 ;
 
+\ Create a changes instance, from a region to a state.
+: changes-new-state-from-region ( to-state1 from-region0 -- cngs )
+    \ Check args.
+    assert( tos is-region? )
+    assert( nos is-state? )
+    cr ." changes-new-state-from-region: start: to: " over .state space ." from: " dup .region
+
+    \ Calc 0->1 mask.
+    dup region-edge-0-mask      \ t-sta1 f-reg0 e0-msk'
+    dup #3 pick                 \ t-sta1 f-reg0 e0-msk' e0-msk' t-sta1
+    state-and-mask-to-mask      \ t-sta1 f-reg0 e0-msk' m10'
+    swap mask-deallocate        \ t-sta1 f-reg0 m01'
+
+    \ Calc 1->0 mask.
+    rot state-invert-to-mask    \ f-reg0 m01' s-zeros'
+    rot region-edge-1-mask      \ m01' s-zeros' r-ones'
+    2dup mask-and               \ m01' s-zeros' r-ones' m10'
+    swap mask-deallocate
+    swap mask-deallocate        \ m01' m10'
+
+    \ Return.
+    swap                        \ m10' m01'
+    changes-new
+    space ." cngs: " dup .changes cr
+;
+
 \ Put both changes masks on the stack.
 : changes-get-masks ( cngs0 -- m10 m01 )
     \ Check arg.

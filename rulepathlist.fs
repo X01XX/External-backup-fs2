@@ -108,7 +108,7 @@
 ;
 
 \ Return true if any rulepath can change a state into a state that is within a region.
-: rulepath-list-any-one-rule ( to-reg2 from-state1 rulepath-list0 -- rulepath t | f )
+: rulepath-list-any-one-rule-to ( to-reg2 from-state1 rulepath-list0 -- rulepath t | f )
     \ Check args.
     assert( tos is-rulepath-list? )
     assert( nos is-state? )
@@ -132,6 +132,49 @@
         then
     next-item
                                         \ t-reg2 f-sta1
+    2drop
+    false
+;
+
+\ Return true if any rulepath can change a state in a region into a given state.
+: rulepath-list-any-one-rule-from ( to-state2 from-region1 rulepath-list0 -- rulepath t | f )
+    \ Check args.
+    assert( tos is-rulepath-list? )
+    assert( nos is-region? )
+    assert( 3os is-state? )
+    cr ." rulepath-list-any-one-rule-from: start: to: " #2 pick .state space ." from: " over .region cr
+
+    \ Get wanted changes.
+    #2 pick #2 pick                     \ t-sta2 f-reg1 rp-lst0 t-sta2 f-reg1
+    changes-new-state-from-region       \ t-sta2 f-reg1 rp-lst0 cngs'
+    swap                                \ t-sta2 f-reg1 cngs' rp-lst0
+
+    foreach                             \ t-sta2 f-reg1 cngs' rp-lnk rp-x
+    \ cr ." check rp: " dup .rulepath cr
+        rulepath-get-rule               \ t-sta2 f-reg1 cngs' rp-lnk rul-x
+        #2 pick swap                    \ t-sta2 f-reg1 cngs' rp-lnk cngs' rul-x
+        #5 pick swap                    \ t-sta2 f-reg1 cngs' rp-lnk cngs' t-sta2 rul-x
+    \ cr ." cngs: " #2 pick .changes space ." to: " over .state space ." rule: " dup .rule cr
+        rule-apply-from-state           \ t-sta2 f-reg1 cngs' rp-lnk, i-sta' t | f
+    \ cr ." after apply: " .stack cr
+
+        if
+            \ cr ." state from: " dup .state cr
+            dup                         \ t-sta2 f-reg1 cngs' rp-lnk i-sta' i-sta'
+            #4 pick                     \ t-sta2 f-reg1 cngs' rp-lnk i-sta' i-sta' f-reg1
+            region-superset-of-state?   \ t-sta2 f-reg1 cngs' rp-lnk i-sta' bool
+            swap state-deallocate       \ t-sta2 f-reg1 cngs' rp-lnk bool
+            if
+                swap changes-deallocate \ t-sta2 f-reg1 rp-lnk
+                nip nip                 \ pr-lnk
+                link-get-data           \ rp
+                true
+                exit
+            then
+        then
+    next-item
+                                        \ t-sta2 f-reg1 cngs'
+    changes-deallocate                  \ t-sta2 f-reg1
     2drop
     false
 ;

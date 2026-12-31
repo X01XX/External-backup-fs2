@@ -132,7 +132,7 @@ rulepath-header-disp    cell+   constant rulepath-rule-disp     \ A rule.
     rule-get-changes    \ cngs
 ;
 
-\ Return true if a rulepath rule is a superset of a state.
+\ Return true if a rulepath rule initial region is a superset of a state.
 : rulepath-initial-region-superset-of-state? ( sta1 rp0 -- bool )
     \ Check args.
     assert( tos is-rulepath? )
@@ -140,6 +140,19 @@ rulepath-header-disp    cell+   constant rulepath-rule-disp     \ A rule.
 
     rulepath-get-rule               \ sta1 rule
     rule-calc-initial-region        \ sta1 reg'
+    tuck                            \ reg' sta1 reg1
+    region-superset-of-state?       \ reg' bool
+    swap region-deallocate          \ bool
+;
+
+\ Return true if a rulepath rule result region is a superset of a state.
+: rulepath-result-region-superset-of-state? ( sta1 rp0 -- bool )
+    \ Check args.
+    assert( tos is-rulepath? )
+    assert( nos is-state? )
+
+    rulepath-get-rule               \ sta1 rule
+    rule-calc-result-region         \ sta1 reg'
     tuck                            \ reg' sta1 reg1
     region-superset-of-state?       \ reg' bool
     swap region-deallocate          \ bool
